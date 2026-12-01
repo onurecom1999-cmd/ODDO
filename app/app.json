@@ -73,6 +73,12 @@
           "color": "#d4ff3a"
         }
       ]
-    ]
+    ],
+    "owner": "oddosportsapp",
+    "extra": {
+      "eas": {
+        "projectId": "873d5a79-b5d8-434c-98e0-955c0cffd126"
+      }
+    }
   }
 }
