@@ -68,6 +68,10 @@ export default function App() {
     if (Platform.OS !== 'web' || !('serviceWorker' in navigator) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }, []);
+  // Web: ask the browser not to clear ODDO's storage when space runs low (Safari, Chrome).
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined') navigator.storage?.persist?.().catch(() => {});
+  }, []);
   useEffect(() => {
     loadState().then(s => { setLang(s.lang ?? detectLang()); setInitial(s); });
   }, []);

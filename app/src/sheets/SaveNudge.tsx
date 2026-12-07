@@ -4,24 +4,32 @@ import { account } from '../account';
 import { t } from '../i18n';
 import { dayNumber } from '../logic/day';
 import { levelInfo } from '../logic/level';
+import type { AppState } from '../logic/types';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { Button, Card, Eyebrow, LinkButton, Small } from '../ui/kit';
 
-// From level 2 or day 2 on: anonymous progress is one cleared browser away from gone. Saving it also gives us
-// the email, the only way to reach web users without push. "Later" hides the card for three days.
-const AGAIN_MS = 3 * 864e5;
+// Right after the first entry: anonymous progress lives only in this one browser (or app install). Another browser,
+// an in-app browser or the iPhone home screen starts empty, so we ask before anything is lost. Saving also gives us
+// the email, the only way to reach web users without push. "Later" hides the card for one day.
+const AGAIN_MS = 864e5;
+
+// Anything the person typed or ticked themselves.
+export function hasEntries(S: AppState) {
+  return S.progress.length > 0 || S.strength.length > 0 || Object.values(S.log).some(l =>
+    l.meals?.length || l.trained || l.walk || l.cardio?.length || Object.keys(l.sets || {}).length || Object.values(l.routines || {}).some(Boolean));
+}
 export function SaveNudge({ onSave }: { onSave: () => void }) {
   const { S, update } = useApp();
   const [anon, setAnon] = useState(false);
   const L = levelInfo(S);
-  const due = !S.example && (L.n >= 2 || dayNumber(S) >= 2) && (!S.saveAskedAt || Date.now() - S.saveAskedAt > AGAIN_MS);
+  const due = !S.example && (hasEntries(S) || L.n >= 2 || dayNumber(S) >= 2) && (!S.saveAskedAt || Date.now() - S.saveAskedAt > AGAIN_MS);
   useEffect(() => { if (due) account().then(a => setAnon(!!a?.anonymous), () => {}); }, [due]);
   if (!due || !anon) return null;
   return (
     <Card style={{ gap: 10, borderColor: colors.accent }}>
       <Eyebrow>{t('save.eyebrow')}</Eyebrow>
-      <Text style={{ fontFamily: fonts.heavy, fontSize: 20, color: colors.text }}>{t('save.title', { n: L.n })}</Text>
+      <Text style={{ fontFamily: fonts.heavy, fontSize: 20, color: colors.text }}>{L.n >= 2 ? t('save.title', { n: L.n }) : t('save.titleFirst')}</Text>
       <Small>{t('save.sub')}</Small>
       <View style={{ gap: 8, marginTop: 4 }}>
         <Button label={t('save.cta')} onPress={onSave} />

@@ -27,7 +27,9 @@ function laterActive() {
 const isIos = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
 const isPhone = () => /android|iphone|ipad|ipod/i.test(navigator.userAgent);
 
-export function InstallCard() {
+// On the iPhone the home-screen app has its own storage: it starts empty. So the card only shows there once the
+// account is saved, and then says to sign in with that email.
+export function InstallCard({ saved }: { saved?: boolean }) {
   const [, tick] = useState(0);
   const [hidden, setHidden] = useState(() => Platform.OS !== 'web' || installed() || laterActive() || !isPhone());
   useEffect(() => { const f = () => tick(n => n + 1); listeners.add(f); return () => { listeners.delete(f); }; }, []);
@@ -40,7 +42,8 @@ export function InstallCard() {
     deferred = null;
     if (outcome === 'accepted') setHidden(true);
   };
-  const how = isIos() ? t('install.ios') : t('install.android');
+  if (isIos() && !saved) return null;
+  const how = isIos() ? `${t('install.ios')} ${t('install.iosLogin')}` : t('install.android');
   return (
     <View testID="install-card" style={{ gap: 12, padding: 16, borderRadius: 18, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }}>
       <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>

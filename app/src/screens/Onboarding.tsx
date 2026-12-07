@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { InAppWarn } from '../ui/InAppWarn';
 import { Pressable, Text, View } from 'react-native';
 import { t, Key, LANGS, Lang, getLang, setLang } from '../i18n';
 import { rulePlan } from '../logic/build';
@@ -60,6 +61,7 @@ export function Onboarding({ onExample, onLogin, start }: { onExample: () => voi
           <Row style={{ gap: 6 }}>{LANGS.map(l => <LangPill key={l} l={l} onPick={() => force(n => n + 1)} />)}</Row>
         </Row>
         <Stack gap={18} style={{ paddingTop: 28 }}>
+          <InAppWarn />
           <Text style={{ fontFamily: fonts.display, fontSize: 72, lineHeight: 70, color: colors.text, textTransform: 'uppercase' }}>
             {t('intro.h1a')}{'\n'}<Text style={{ color: colors.dim, fontSize: 40 }}>{t('intro.h1b')}{'\n'}</Text><Text style={{ color: colors.accent }}>{t('intro.h1c')}</Text>
           </Text>
