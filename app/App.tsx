@@ -13,6 +13,7 @@ import { Logo, Onboarding } from './src/screens/Onboarding';
 import { Activity } from './src/screens/Activity';
 import { Community } from './src/screens/Community';
 import { Me } from './src/screens/Me';
+import { Calendar } from './src/screens/Calendar';
 import { Today } from './src/screens/Today';
 import { LiveRecord } from './src/sheets/LiveRecord';
 import { Icon } from './src/ui/icons';
@@ -44,7 +45,7 @@ import { FoodMode, FoodPick, FoodSheet } from './src/sheets/Food';
 import { TrainSheet } from './src/sheets/Train';
 import { loadState, StateProvider, useApp } from './src/state';
 import { colors, fonts } from './src/theme';
-import { Row, Screen, ToastHost, ToastProvider, useToast } from './src/ui/kit';
+import { Row, Screen, Sheet, ToastHost, ToastProvider, useToast } from './src/ui/kit';
 
 type Tab = 'today' | 'move' | 'community' | 'me';
 const TABS: Tab[] = ['today', 'move', 'community', 'me'];
@@ -227,6 +228,7 @@ function Main() {
       {sheet === 'level' ? <LevelSheet onClose={close} onRoutines={() => setSheet('settings:routines')} /> : null}
       {sheet === 'levelup' ? <LevelUpSheet onClose={close} /> : null}
       {sheet === 'weekly' ? <RewardSheet week onClose={close} /> : null}
+      {sheet === 'cal' ? <Sheet visible title={t('tab.cal')} onClose={close}><Calendar /></Sheet> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
       {sheet === 'creator' ? <CreatorSheet onClose={close} onPro={() => setSheet('pro')} onEarn={() => setSheet('earn')} /> : null}
       {sheet === 'account' ? <AccountSheet mode="save" onClose={close} /> : null}
