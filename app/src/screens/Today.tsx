@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { fmt, Key, LOCALE, getLang, t } from '../i18n';
-import { dayKey, dayNumber, dayScore, dayStatus, emblemKey, isTrainingDay, routineState, sessionFor, streakInfo, cardioBonus, fromKey, addDays } from '../logic/day';
+import { dayKey, dayNumber, dayScore, dayStatus, emblemKey, isTrainingDay, routineState, sessionFor, streakInfo, cardioBonus, cardioName, fromKey, addDays } from '../logic/day';
 import { lastWeekStart, weekCard } from '../logic/reward';
 import { routineSteps, routineSub, routineTitle, sessionTitle } from '../logic/names';
 import { WHEN } from '../logic/routines';
@@ -42,7 +42,10 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
 
   const items = [
     trainDay
-      ? { k: 'train', done: st.l.trained, t: st.l.trained ? t('today.trainDone', { title: sessionTitle(session) }) : t('today.train', { title: sessionTitle(session) }), s: st.l.trained ? t('today.trainBonus', { n: P.bonus }) : t('today.trainSub', { minutes: pr.minutes, n: session.exercises.length }), go: st.l.trained ? '' : t('start') }
+      ? st.l.trained || !st.training
+        ? { k: 'train', done: st.l.trained, t: st.l.trained ? t('today.trainDone', { title: sessionTitle(session) }) : t('today.train', { title: sessionTitle(session) }), s: st.l.trained ? t('today.trainBonus', { n: P.bonus }) : t('today.trainSub', { minutes: pr.minutes, n: session.exercises.length }), go: st.l.trained ? '' : t('start') }
+        // Trained with a watch instead of in the app: done, the watch's calories count.
+        : { k: 'train', done: true, t: t('watch.trainDone'), s: t('watch.trainDoneSub'), go: '' }
       : { k: 'walk', done: st.training, t: t('today.rest'), s: st.l.cardio.length ? t('today.restDone', { n: st.l.cardio.length }) : t('today.restSub'), go: '' },
     { k: 'meals', done: st.meals, t: t('today.meals'), s: t('today.mealsSub', { n: st.l.meals.length }), go: '' },
     { k: 'protein', done: st.protein, t: t('today.proteinGoal', { n: P.protein }), s: t('today.proteinSub', { n: fmt(st.t.protein) }), go: '' },
@@ -68,7 +71,7 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
   const now = hour < 11 ? 'morning' : hour < 18 ? 'day' : 'evening';
   const openRoutine = S.routines.find(r => !routineState(st.l, r).done && WHEN.indexOf(r.when) <= WHEN.indexOf(now));
   const next: { title: string; sub: string; cta: string; go: () => void } | null =
-    trainDay && !st.l.trained ? { title: t('today.train', { title: sessionTitle(session) }), sub: t('today.trainSub', { minutes: pr.minutes, n: session.exercises.length }), cta: t('today.nextTrain'), go: () => onOpen('train') }
+    trainDay && !st.training ? { title: t('today.train', { title: sessionTitle(session) }), sub: t('today.trainSub', { minutes: pr.minutes, n: session.exercises.length }), cta: t('today.nextTrain'), go: () => onOpen('train') }
     : openRoutine && openRoutine.when === 'morning' && hour < 11 ? { title: routineTitle(openRoutine), sub: routineSub(openRoutine), cta: routineSteps(openRoutine) ? t('start') : t('today.nextDone'), go: () => tapRoutine(openRoutine.id) }
     : st.l.meals.length < 2 ? { title: st.l.meals.length ? t('today.nextMeal2') : t('today.nextMeal1'), sub: t('today.nextMealSub'), cta: t('food.photo'), go: () => onOpen('food:photo') }
     : !trainDay && !st.training ? { title: t('today.rest'), sub: t('today.nextMoveSub'), cta: t('today.nextMove'), go: () => onOpen('cardio:walk:live') }
@@ -259,6 +262,12 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
           })}
           {items.slice(1).map(i => <CheckRow key={i.k} done={i.done} title={i.t} sub={`${i.s} · ${t('today.auto')}`} go={i.go} onPress={() => check(i.k)} />)}
         </Card>
+        {!st.training && !S.example ? (
+          <Pressable accessibilityRole="button" onPress={() => onOpen('watch')} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+            <Icon name="watch" size={20} color={colors.accent} />
+            <Text style={{ fontFamily: fonts.bold, color: colors.text, fontSize: 14, flex: 1 }}>{t('watch.todayLink')}</Text>
+          </Pressable>
+        ) : null}
         <LinkButton label={S.routines.length ? t('today.editRoutines') : t('today.addRoutines')} onPress={() => onOpen('settings:routines')} />
       </Stack>
 
@@ -267,8 +276,8 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
           <H2 style={{ fontSize: 24 }}>{t('today.cardio')}</H2>
           {st.l.cardio.map((c, i) => (
             <Row key={`c${i}`} style={{ justifyContent: 'space-between' }}>
-              <Body>{t(`cardio.${c.type}` as Key)}</Body>
-              <Muted>{t('today.cardioDone', { km: fmt(c.km, 1), min: c.min })} · {fmt(c.kcal)} {t('kcal')}</Muted>
+              <Body>{cardioName(c)}</Body>
+              <Muted>{c.km ? `${t('today.cardioDone', { km: fmt(c.km, 1), min: c.min })} · ` : `${c.min} min · `}{fmt(c.kcal)} {t('kcal')}</Muted>
             </Row>
           ))}
         </Stack>

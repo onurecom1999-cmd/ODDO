@@ -1,7 +1,7 @@
 import type { AppState, Cardio, CardioType, DayLog } from './types';
 import { emptyDay } from './types';
 import type { Routine } from './routines';
-import { fmt1 } from '../i18n';
+import { fmt1, Key, t } from '../i18n';
 
 export function dayKey(d: Date = new Date()) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -31,7 +31,19 @@ export const CARDIO: Record<CardioType, { f: number; pace: boolean }> = {
   bike: { f: 0.3, pace: false },
   walk: { f: 0.55, pace: true },
   swim: { f: 2.5, pace: false },
+  // Workouts without a distance, only from a watch photo: the watch gives the calories.
+  gym: { f: 0, pace: false },
+  hiit: { f: 0, pace: false },
+  other: { f: 0, pace: false },
 };
+// The watch's own workout name when there is one, else the type.
+export const cardioName = (c: Cardio) => c.name || t(`cardio.${c.type}` as Key);
+// Types with a distance: the ones offered for GPS and manual entry.
+export const DISTANCE: CardioType[] = ['run', 'bike', 'walk', 'swim'];
+// A strength or interval workout from the watch counts as the day's training.
+export const countsAsTraining = (c: Cardio) => c.type === 'gym' || c.type === 'hiit';
+// Rough burn for a workout without distance, if the watch shows none (MET 5 strength, 8 intervals, 4.5 other).
+export function minutesKcal(type: CardioType, min: number, weight: number) { return Math.round(weight * (min / 60) * (type === 'hiit' ? 8 : type === 'gym' ? 5 : 4.5)); }
 export function cardioKcal(type: CardioType, km: number, weight: number) { return Math.round(weight * km * CARDIO[type].f); }
 // Like training, only half of the estimated cardio burn counts toward the budget.
 export function cardioBonus(l: DayLog) { return Math.round(l.cardio.reduce((a, c) => a + c.kcal, 0) / 2 / 10) * 10; }
@@ -48,7 +60,7 @@ export function dayStatus(S: AppState, key: string) {
   const l = peekLog(S, key);
   const t = totals(l);
   const allowed = plan.budget + (l.trained ? plan.bonus : 0) + cardioBonus(l);
-  const training = isTrainingDay(S, fromKey(key)) ? l.trained : l.walk || l.cardio.length > 0;
+  const training = isTrainingDay(S, fromKey(key)) ? l.trained || l.cardio.some(countsAsTraining) : l.walk || l.cardio.length > 0;
   const meals = l.meals.length >= 2;
   return { l, t, allowed, training, meals, protein: t.protein >= plan.protein, inBudget: meals && t.kcal <= allowed };
 }

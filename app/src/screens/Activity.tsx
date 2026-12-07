@@ -2,21 +2,24 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { post } from '../community';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
-import { CARDIO, pace } from '../logic/day';
+import { cardioName, DISTANCE, pace } from '../logic/day';
 import type { DayCard } from '../logic/reward';
 import type { Cardio, CardioType } from '../logic/types';
 import { Route } from '../sheets/Cardio';
 import { errText } from './Community';
 import { useApp } from '../state';
+import { Icon } from '../ui/icons';
 import { colors, fonts } from '../theme';
 import { Button, Card, Chip, Chips, Eyebrow, H1, LinkButton, Muted, Row, Sheet, Small, Stack, Stat, useToast } from '../ui/kit';
 
-const TYPES = Object.keys(CARDIO) as CardioType[];
+const TYPES = DISTANCE;
 type Entry = { key: string; i: number; c: Cardio };
 
 const clock = (min: number) => `${Math.floor(min / 60) ? `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')} h` : `${Math.round(min)} min`}`;
 const km = (n: number) => fmt(n, 2);
 const dateOf = (e: Entry) => new Date(e.c.at || `${e.key}T12:00:00`);
+// Distance when there is one, else the time (a strength workout has no km).
+const headline = (c: Cardio) => (c.km ? `${km(c.km)} km` : clock(c.min));
 const when = (e: Entry) => dateOf(e).toLocaleDateString(LOCALE[getLang()], { weekday: 'short', day: 'numeric', month: 'short' });
 
 // Every run, ride, walk and swim, newest first.
@@ -44,6 +47,13 @@ export function Activity({ onOpen }: { onOpen: (sheet: string) => void }) {
             <Text style={{ fontFamily: fonts.display, fontSize: 26, color: colors.ink, textTransform: 'uppercase' }}>{t('act.record')}</Text>
           </Pressable>
           <Muted style={{ textAlign: 'center' }}>{t('act.recordSub')}</Muted>
+          <Pressable accessibilityRole="button" onPress={() => onOpen('watch')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.surface2 }}>
+            <Icon name="watch" size={26} color={colors.accent} />
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontFamily: fonts.bold, color: colors.text, fontSize: 16 }}>{t('watch.cta')}</Text>
+              <Small>{t('watch.ctaSub')}</Small>
+            </View>
+          </Pressable>
           <LinkButton label={t('act.manual')} onPress={() => onOpen(`cardio:${type}`)} style={{ alignSelf: 'center' }} />
         </Stack>
       </Card>
@@ -78,13 +88,13 @@ function ActivityRow({ e, onPress }: { e: Entry; onPress: () => void }) {
       <Card>
         <Stack gap={8}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={{ fontFamily: fonts.bold, color: colors.text, fontSize: 16 }}>{t(`cardio.${e.c.type}` as Key)}</Text>
+            <Text style={{ fontFamily: fonts.bold, color: colors.text, fontSize: 16 }}>{cardioName(e.c)}</Text>
             <Small>{when(e)}</Small>
           </Row>
           {e.c.route && e.c.route.length > 1 ? <Route points={e.c.route} height={110} /> : null}
           <Row style={{ gap: 18 }}>
-            <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text }}>{km(e.c.km)} km</Text>
-            <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{clock(e.c.min)}</Text>
+            <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text }}>{headline(e.c)}</Text>
+            {e.c.km ? <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{clock(e.c.min)}</Text> : <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{fmt(e.c.kcal)} kcal</Text>}
             {p ? <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{p.value} {p.unit}</Text> : null}
           </Row>
         </Stack>
@@ -101,9 +111,9 @@ function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
   const p = pace(e.c);
   const share = async () => {
     const card: DayCard = {
-      day: `${t(`cardio.${e.c.type}` as Key)} · ${when(e)}`.toLocaleUpperCase(LOCALE[getLang()]),
-      kicker: `${clock(e.c.min)}${p ? ` · ${p.value} ${p.unit}` : ''}`,
-      title: `${km(e.c.km)} km`,
+      day: `${cardioName(e.c)} · ${when(e)}`.toLocaleUpperCase(LOCALE[getLang()]),
+      kicker: e.c.km ? `${clock(e.c.min)}${p ? ` · ${p.value} ${p.unit}` : ''}` : e.c.hr ? `Ø ${e.c.hr} bpm` : '',
+      title: headline(e.c),
       lines: [t('act.burned', { n: fmt(e.c.kcal) })], rank: null, footer: 'One day or Day One', streak: 0, perfect: true,
     };
     setBusy(true);
@@ -112,14 +122,15 @@ function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
   };
   const remove = () => { update(d => { d.log[e.key]?.cardio.splice(e.i, 1); }); onClose(); };
   return (
-    <Sheet visible title={`${t(`cardio.${e.c.type}` as Key)} · ${when(e)}`} onClose={onClose}>
+    <Sheet visible title={`${cardioName(e.c)} · ${when(e)}`} onClose={onClose}>
       <Stack gap={16}>
-        <Text style={{ fontFamily: fonts.display, fontSize: 56, color: colors.text, textAlign: 'center' }}>{km(e.c.km)} km</Text>
-        {e.c.route && e.c.route.length > 1 ? <Route points={e.c.route} height={220} /> : <Small style={{ textAlign: 'center' }}>{t('act.noRoute')}</Small>}
+        <Text style={{ fontFamily: fonts.display, fontSize: 56, color: colors.text, textAlign: 'center' }}>{headline(e.c)}</Text>
+        {e.c.route && e.c.route.length > 1 ? <Route points={e.c.route} height={220} /> : <Small style={{ textAlign: 'center' }}>{e.c.watch ? t('watch.from') : t('act.noRoute')}</Small>}
         <View>
           <Stat first label={t('act.time')} value={clock(e.c.min)} />
-          <Stat label={p?.unit === 'km/h' ? t('cardio.speed') : t('cardio.pace')} value={p ? `${p.value} ${p.unit}` : '–'} />
-          <Stat label={t('cardio.burn')} value={`${fmt(e.c.kcal)} kcal`} />
+          {e.c.km ? <Stat label={p?.unit === 'km/h' ? t('cardio.speed') : t('cardio.pace')} value={p ? `${p.value} ${p.unit}` : '–'} /> : null}
+          <Stat label={e.c.watch ? t('watch.kcal') : t('cardio.burn')} value={`${fmt(e.c.kcal)} kcal`} />
+          {e.c.hr ? <Stat label={t('watch.hr')} value={`${e.c.hr} bpm`} /> : null}
         </View>
         <Button label={t('act.share')} onPress={share} disabled={busy} />
         {asking ? (

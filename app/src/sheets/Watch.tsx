@@ -1,0 +1,116 @@
+import { useState } from 'react';
+import { ActivityIndicator, Image, View } from 'react-native';
+import { AiError, readWatch, WatchWorkout } from '../ai';
+import { fmt, getLang, Key, LOCALE, t } from '../i18n';
+import { addDays, cardioKcal, countsAsTraining, dayKey, DISTANCE, fromKey, isTrainingDay, minutesKcal } from '../logic/day';
+import { bodyWeight } from '../logic/strength';
+import type { CardioType } from '../logic/types';
+import { pickPhoto, shrink } from '../media';
+import { dayLog, useApp } from '../state';
+import { colors } from '../theme';
+import { Icon } from '../ui/icons';
+import { Bold, Button, Chip, Chips, Eyebrow, Field, H2, Muted, Row, Sheet, Small, Stack, Stat, useToast } from '../ui/kit';
+
+const TYPES: CardioType[] = ['gym', 'run', 'bike', 'walk', 'hiit', 'swim', 'other'];
+const num = (v: string) => { const n = Number(v.replace(',', '.')); return n > 0 ? n : 0; };
+
+function errorText(e: unknown) {
+  const c = e instanceof AiError ? e.code : 'failed';
+  return c === 'no_food' ? t('watch.none') : t(`food.err.${c}` as any);
+}
+
+// Log a workout from a photo of the watch or a screenshot of its app: no typing, the watch's own numbers.
+export function WatchSheet({ onClose, onPro }: { onClose: () => void; onPro?: () => void }) {
+  const { S, update } = useApp();
+  const toast = useToast();
+  const [photo, setPhoto] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [w, setW] = useState<WatchWorkout | null>(null);
+  const [f, setF] = useState({ type: 'gym' as CardioType, min: '', km: '', kcal: '', day: dayKey() });
+
+  const today = dayKey();
+  // The last 7 days, so a workout from yesterday or the weekend lands on its own day.
+  const days = Array.from({ length: 7 }, (_, i) => dayKey(addDays(new Date(), -i)));
+  const dayLabel = (k: string) => k === today ? t('watch.today') : k === days[1] ? t('watch.yesterday') : fromKey(k).toLocaleDateString(LOCALE[getLang()], { weekday: 'short', day: 'numeric', month: 'short' });
+
+  const read = async (from: 'camera' | 'library') => {
+    const picked = await pickPhoto(from);
+    if (!picked) return;
+    setError(''); setW(null);
+    const img = await shrink(picked, 1400, 0.85);
+    setPhoto(img); setLoading(true);
+    try {
+      const r = await readWatch(img, getLang(), today);
+      setW(r);
+      setF({ type: r.type, min: r.min ? String(r.min) : '', km: r.km ? String(r.km).replace('.', getLang() === 'en' ? '.' : ',') : '', kcal: r.kcal ? String(r.kcal) : '', day: days.includes(r.date) ? r.date : today });
+    } catch (e) { setError(errorText(e)); }
+    setLoading(false);
+  };
+
+  const min = Math.round(num(f.min)), km = DISTANCE.includes(f.type) ? Math.round(num(f.km) * 100) / 100 : 0;
+  const weight = bodyWeight(S);
+  // The watch's calories when it shows them, else our estimate.
+  const kcal = Math.round(num(f.kcal)) || (km ? cardioKcal(f.type, km, weight) : min ? minutesKcal(f.type, min, weight) : 0);
+  const training = countsAsTraining({ type: f.type, km, min, kcal }) && !!S.plan && isTrainingDay(S, fromKey(f.day));
+
+  const save = () => {
+    if (!min) { toast(t('watch.needMin')); return; }
+    const log = S.log[f.day];
+    if (log?.cardio.some(c => c.watch && c.min === min && c.kcal === kcal)) { toast(t('watch.dupe')); return; }
+    const at = w?.start && f.day === (w.date || today) ? new Date(`${f.day}T${w.start.padStart(5, '0')}:00`) : f.day === today ? new Date() : fromKey(f.day);
+    update(d => {
+      const l = dayLog(d, f.day);
+      l.cardio.push({ at: at.toISOString(), type: f.type, km, min, kcal, watch: true, ...(w?.name ? { name: w.name } : {}), ...(w?.hr ? { hr: w.hr } : {}) });
+      l.walk = true;
+    });
+    onClose();
+    const n = Math.round(kcal / 2 / 10) * 10;
+    toast(training && f.day === today ? t('watch.savedTrain', { n }) : f.day === today ? t('cardio.saved', { n }) : t('watch.savedDay', { day: dayLabel(f.day) }));
+  };
+
+  return (
+    <Sheet visible title={t('watch.title')} onClose={onClose}>
+      {!w && !loading ? (
+        <Stack gap={14}>
+          <Row style={{ gap: 12, alignItems: 'flex-start' }}>
+            <Icon name="watch" size={34} color={colors.accent} />
+            <Muted style={{ flex: 1 }}>{t('watch.intro')}</Muted>
+          </Row>
+          <Button label={t('watch.pickShot')} onPress={() => read('library')} />
+          <Button variant="ghost" label={t('watch.takePhoto')} onPress={() => read('camera')} />
+          <Small>{t('watch.tip')}</Small>
+        </Stack>
+      ) : null}
+      {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: w ? 140 : 260, borderRadius: 16, backgroundColor: colors.surface2 }} resizeMode="contain" accessibilityLabel={t('watch.title')} /> : null}
+      {loading ? <Row style={{ paddingVertical: 12 }}><ActivityIndicator color={colors.accent} /><Muted>{t('watch.reading')}</Muted></Row> : null}
+      {error ? <Muted>{error}</Muted> : null}
+      {error === t('food.err.upgrade') && onPro ? <Button variant="ghost" small label={t('pro.cta')} onPress={onPro} /> : null}
+      {w && !loading ? (
+        <Stack gap={14}>
+          <View style={{ gap: 4 }}>
+            <Eyebrow>{t('watch.recognised')}{['high', 'medium', 'low'].includes(w.confidence) ? ` · ${t(`food.conf.${w.confidence}` as Key)}` : ''}</Eyebrow>
+            <H2>{w.name || t(`cardio.${f.type}` as Key)}</H2>
+          </View>
+          <Chips>{TYPES.map(x => <Chip key={x} label={t(`cardio.${x}` as Key)} on={f.type === x} onPress={() => setF({ ...f, type: x })} />)}</Chips>
+          <Row style={{ gap: 12, alignItems: 'flex-start' }}>
+            <Field label={t('cardio.min')} value={f.min} onChangeText={v => setF({ ...f, min: v })} keyboardType="number-pad" placeholder="45" />
+            {DISTANCE.includes(f.type) ? <Field label={t('cardio.km')} value={f.km} onChangeText={v => setF({ ...f, km: v })} keyboardType="decimal-pad" placeholder="5" /> : null}
+            <Field label={t('watch.kcal')} value={f.kcal} onChangeText={v => setF({ ...f, kcal: v })} keyboardType="number-pad" placeholder={kcal ? String(kcal) : '300'} />
+          </Row>
+          {w.total ? <Small>{t('watch.total')}</Small> : null}
+          {!num(f.kcal) && kcal ? <Small>{t('watch.estimated', { n: fmt(kcal) })}</Small> : null}
+          {w.hr ? <View><Stat first label={t('watch.hr')} value={`${w.hr} bpm`} /></View> : null}
+          <View style={{ gap: 8 }}>
+            <Bold>{t('watch.when')}</Bold>
+            <Chips>{days.slice(0, f.day === today || f.day === days[1] ? 2 : 7).map(k => <Chip key={k} label={dayLabel(k)} on={f.day === k} onPress={() => setF({ ...f, day: k })} />)}</Chips>
+          </View>
+          <Small>{training ? t('watch.countsTrain') : t('cardio.note')}</Small>
+          <Button label={t('watch.save')} onPress={save} />
+          <Button variant="ghost" small label={t('watch.again')} onPress={() => { setW(null); setPhoto(''); }} />
+        </Stack>
+      ) : null}
+      {error && !loading ? <Button variant="ghost" small label={t('watch.again')} onPress={() => { setError(''); setPhoto(''); }} /> : null}
+    </Sheet>
+  );
+}
