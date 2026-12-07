@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { Platform, Pressable, Text, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Animated, PanResponder, Platform, Pressable, Text, View } from 'react-native';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
 import { addDays, dayKey, fromKey } from '../logic/day';
 import { weekday } from '../logic/names';
 import {
   CalCat, CalItem, CATS, CAT_COLOR, colorOf, DURS, endTime, itemsOn, MAX_PROJECTS, mondayOf, newId, planner,
-  PROJECT_COLORS, templateDay, toMin, validTime, weekIcs, weekKeys, weekSummary,
+  PROJECT_COLORS, reorderTimes, templateDay, toMin, validTime, weekIcs, weekKeys, weekSummary,
 } from '../logic/planner';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
@@ -61,18 +61,24 @@ export function Calendar() {
     });
     setDraft(null);
   };
-  // Swap a block with its neighbour: it takes the neighbour's start, the neighbour follows right after (gap kept).
-  const shift = (id: string, dir: -1 | 1) => {
-    const n = items.findIndex(i => i.id === id), m = n + dir;
-    if (n < 0 || m < 0 || m >= items.length) return;
-    const [first, second] = dir < 0 ? [items[m], items[n]] : [items[n], items[m]];
-    const gap = Math.max(0, toMin(second.time) - toMin(first.time) - first.dur);
-    const start = first.time, after = endTime(start, second.dur + gap);
-    save(p => {
-      const a = p.items.find(i => i.id === first.id), b = p.items.find(i => i.id === second.id);
-      if (a && b) { b.time = start; a.time = after; }
-    });
+  // Move a block to another position in the day; start times are re-chained so nothing overlaps.
+  const moveTo = (id: string, to: number) => {
+    const n = items.findIndex(i => i.id === id);
+    if (n < 0 || to < 0 || to >= items.length || to === n) return;
+    const times = reorderTimes(items, n, to);
+    save(p => p.items.forEach(i => { if (times[i.id]) i.time = times[i.id]; }));
     setDraft(null);
+  };
+  const shift = (id: string, dir: -1 | 1) => moveTo(id, items.findIndex(i => i.id === id) + dir);
+  // Free drag via the grip: the row follows the finger, on release it lands where it was dropped.
+  const dragY = useRef(new Animated.Value(0)).current;
+  const heights = useRef<Record<string, number>>({});
+  const [dragId, setDragId] = useState<string | null>(null);
+  const dropIndex = (n: number, dy: number) => {
+    let to = n, rest = dy;
+    while (rest > 0 && to < items.length - 1) { const h = heights.current[items[to + 1].id] || 56; if (rest < h / 2) break; rest -= h; to++; }
+    while (rest < 0 && to > 0) { const h = heights.current[items[to - 1].id] || 56; if (-rest < h / 2) break; rest += h; to--; }
+    return to;
   };
   const nudge = (min: number) => {
     if (!draft) return;
@@ -167,7 +173,13 @@ export function Calendar() {
         {items.length ? items.map((it, n) => draft?.id === it.id ? (
           <View key={it.id} style={{ paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderColor: colors.line }}>{editor}</View>
         ) : (
-          <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderColor: colors.line }}>
+          <Animated.View key={it.id} onLayout={e => { heights.current[it.id] = e.nativeEvent.layout.height; }}
+            style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderColor: colors.line },
+              dragId === it.id && { transform: [{ translateY: dragY }], zIndex: 10, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.accent, borderRadius: 12, opacity: 0.95 }]}>
+            <Grip label={t('cal.drag')}
+              onStart={() => { dragY.setValue(0); setDragId(it.id); setDraft(null); }}
+              onMove={dy => dragY.setValue(dy)}
+              onEnd={dy => { setDragId(null); dragY.setValue(0); moveTo(it.id, dropIndex(n, dy)); }} />
             <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: colorOf(P, it) }} />
             <View style={{ gap: 2 }}>
               <IconBtn label={t('cal.up')} icon="▲" disabled={n === 0} onPress={() => shift(it.id, -1)} />
@@ -182,7 +194,7 @@ export function Calendar() {
               style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: it.done ? colors.accent : colors.dim, backgroundColor: it.done ? colors.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
               {it.done ? <Text style={{ color: colors.ink, fontFamily: fonts.heavy }}>✓</Text> : null}
             </Pressable>
-          </View>
+          </Animated.View>
         )) : (
           <Stack gap={10}>
             <Muted>{t('cal.empty')}</Muted>
@@ -275,5 +287,25 @@ function IconBtn({ icon, label, onPress, disabled }: { icon: string; label: stri
       style={{ width: 30, height: 22, borderRadius: 7, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.25 : 1 }}>
       <Text style={{ color: colors.text, fontSize: 11 }}>{icon}</Text>
     </Pressable>
+  );
+}
+
+// Drag handle: only the grip starts a drag, so scrolling the list stays normal.
+function Grip({ label, onStart, onMove, onEnd }: { label: string; onStart: () => void; onMove: (dy: number) => void; onEnd: (dy: number) => void }) {
+  const cb = useRef({ onStart, onMove, onEnd }); cb.current = { onStart, onMove, onEnd };
+  const pan = useRef(PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderGrant: () => cb.current.onStart(),
+    onPanResponderMove: (_, g) => cb.current.onMove(g.dy),
+    onPanResponderRelease: (_, g) => cb.current.onEnd(g.dy),
+    onPanResponderTerminate: (_, g) => cb.current.onEnd(g.dy),
+  })).current;
+  return (
+    <View accessibilityLabel={label} {...pan.panHandlers} hitSlop={8}
+      style={[{ width: 22, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center' }, Platform.OS === 'web' ? ({ cursor: 'grab', touchAction: 'none', userSelect: 'none' } as object) : null]}>
+      <Text style={{ color: colors.dim, fontSize: 18, lineHeight: 18 }}>⠿</Text>
+    </View>
   );
 }

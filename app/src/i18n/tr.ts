@@ -1644,6 +1644,7 @@ export const tr: Record<Key, string> = {
   "cal.editTitle": "Randevuyu düzenle",
   "cal.newTitle": "Yeni randevu",
   "cal.edit": "Düzenle",
+  "cal.drag": "Taşımak için sürükle",
   "cal.up": "Yukarı taşı",
   "cal.down": "Aşağı taşı",
   "cal.day": "Hangi gün?",

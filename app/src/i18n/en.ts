@@ -1644,6 +1644,7 @@ export const en: Record<Key, string> = {
   "cal.editTitle": "Edit block",
   "cal.newTitle": "New block",
   "cal.edit": "Edit",
+  "cal.drag": "Drag to move",
   "cal.up": "Move up",
   "cal.down": "Move down",
   "cal.day": "On which day?",

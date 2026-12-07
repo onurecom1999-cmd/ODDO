@@ -1643,6 +1643,7 @@ export const de = {
   "cal.editTitle": "Termin ändern",
   "cal.newTitle": "Neuer Termin",
   "cal.edit": "Bearbeiten",
+  "cal.drag": "Ziehen zum Verschieben",
   "cal.up": "Nach oben",
   "cal.down": "Nach unten",
   "cal.day": "An welchem Tag?",
