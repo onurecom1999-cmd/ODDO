@@ -5,7 +5,7 @@ import { addDays, dayKey, fromKey } from '../logic/day';
 import { weekday } from '../logic/names';
 import {
   CalCat, CalItem, CATS, CAT_COLOR, colorOf, DURS, endTime, itemsOn, MAX_PROJECTS, mondayOf, newId, planner,
-  PROJECT_COLORS, templateDay, validTime, weekIcs, weekKeys, weekSummary,
+  PROJECT_COLORS, templateDay, toMin, validTime, weekIcs, weekKeys, weekSummary,
 } from '../logic/planner';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
@@ -54,12 +54,31 @@ export function Calendar() {
     save(p => {
       if (draft.id) {
         const it = p.items.find(i => i.id === draft.id);
-        if (it) Object.assign(it, { title, time, dur: draft.dur, cat: draft.cat, project: proj });
+        if (it) Object.assign(it, { title, time, dur: draft.dur, cat: draft.cat, project: proj, day: draft.days[0] || it.day });
       } else {
         draft.days.forEach(k => p.items.push({ id: newId(), day: k, time, dur: draft.dur, title, cat: draft.cat, project: proj }));
       }
     });
     setDraft(null);
+  };
+  // Swap a block with its neighbour: it takes the neighbour's start, the neighbour follows right after (gap kept).
+  const shift = (id: string, dir: -1 | 1) => {
+    const n = items.findIndex(i => i.id === id), m = n + dir;
+    if (n < 0 || m < 0 || m >= items.length) return;
+    const [first, second] = dir < 0 ? [items[m], items[n]] : [items[n], items[m]];
+    const gap = Math.max(0, toMin(second.time) - toMin(first.time) - first.dur);
+    const start = first.time, after = endTime(start, second.dur + gap);
+    save(p => {
+      const a = p.items.find(i => i.id === first.id), b = p.items.find(i => i.id === second.id);
+      if (a && b) { b.time = start; a.time = after; }
+    });
+    setDraft(null);
+  };
+  const nudge = (min: number) => {
+    if (!draft) return;
+    const t0 = validTime(draft.time) || '09:00';
+    const v = Math.min(Math.max(toMin(t0) + min, 0), 23 * 60 + 45);
+    setDraft({ ...draft, time: `${String(Math.floor(v / 60)).padStart(2, '0')}:${String(v % 60).padStart(2, '0')}` });
   };
   const remove = (id: string) => { save(p => { p.items = p.items.filter(i => i.id !== id); }); setDraft(null); };
   const toggle = (id: string) => save(p => { const it = p.items.find(i => i.id === id); if (it) it.done = !it.done; });
@@ -81,6 +100,37 @@ export function Calendar() {
     document.body.appendChild(a); a.click(); a.remove();
     toast(t('cal.exported'));
   };
+
+  const editor = draft ? (
+    <Stack gap={12}>
+      <Eyebrow>{t(draft.id ? 'cal.editTitle' : 'cal.newTitle')}</Eyebrow>
+      <Field label={t('cal.what')} value={draft.title} onChangeText={v => setDraft({ ...draft, title: v })} placeholder={t('cal.whatPh')} />
+      <Small>{t('cal.time')}</Small>
+      <Row style={{ gap: 8 }}>
+        <Button small variant="ghost" label="−15" onPress={() => nudge(-15)} />
+        <Field value={draft.time} onChangeText={v => setDraft({ ...draft, time: v })} placeholder="09:00" keyboardType="numbers-and-punctuation" />
+        <Button small variant="ghost" label="+15" onPress={() => nudge(15)} />
+      </Row>
+      <Small>{t('cal.dur')}</Small>
+      <Chips>{DURS.map(m => <Chip key={m} label={m < 60 ? `${m} min` : `${fmt(m / 60, 1)} h`} on={draft.dur === m} onPress={() => setDraft({ ...draft, dur: m })} />)}</Chips>
+      <Small>{t('cal.cat')}</Small>
+      <Chips>{CATS.filter(c => c !== 'project' || P.projects.length).map(c => <Chip key={c} label={t(`cal.cat.${c}` as Key)} on={draft.cat === c} onPress={() => setDraft({ ...draft, cat: c, project: c === 'project' ? draft.project || P.projects[0]?.id : undefined })} />)}</Chips>
+      {draft.cat === 'project' && P.projects.length ? (
+        <>
+          <Small>{t('cal.whichProject')}</Small>
+          <Chips>{P.projects.map(p => <Chip key={p.id} label={p.name} on={draft.project === p.id} onPress={() => setDraft({ ...draft, project: p.id })} />)}</Chips>
+        </>
+      ) : null}
+      <Small>{t(draft.id ? 'cal.day' : 'cal.days')}</Small>
+      <Chips>{keys.map(k => <Chip key={k} label={weekday(fromKey(k).getDay())} on={draft.days.includes(k)}
+        onPress={() => setDraft({ ...draft, days: draft.id ? [k] : draft.days.includes(k) ? draft.days.filter(x => x !== k) : [...draft.days, k] })} />)}</Chips>
+      <Button label={t('save')} disabled={!draft.days.length} onPress={commit} />
+      <Row style={{ justifyContent: 'space-between' }}>
+        <LinkButton label={t('plan.cancel')} onPress={() => setDraft(null)} />
+        {draft.id ? <LinkButton label={t('remove')} onPress={() => remove(draft.id!)} /> : null}
+      </Row>
+    </Stack>
+  ) : null;
 
   const range = `${dateLabel(keys[0], { day: 'numeric', month: 'short' })} – ${dateLabel(keys[6], { day: 'numeric', month: 'short' })}`;
 
@@ -109,50 +159,25 @@ export function Calendar() {
         })}
       </Row>
 
-      {draft ? (
-        <Card style={{ gap: 12, borderColor: colors.accent }}>
-          <Eyebrow>{t(draft.id ? 'cal.editTitle' : 'cal.newTitle')}</Eyebrow>
-          <Field label={t('cal.what')} value={draft.title} onChangeText={v => setDraft({ ...draft, title: v })} placeholder={t('cal.whatPh')} />
-          <Row style={{ gap: 10 }}>
-            <Field label={t('cal.time')} value={draft.time} onChangeText={v => setDraft({ ...draft, time: v })} placeholder="09:00" keyboardType="numbers-and-punctuation" />
-            <View style={{ flex: 1.5 }} />
-          </Row>
-          <Small>{t('cal.dur')}</Small>
-          <Chips>{DURS.map(m => <Chip key={m} label={m < 60 ? `${m} min` : `${fmt(m / 60, 1)} h`} on={draft.dur === m} onPress={() => setDraft({ ...draft, dur: m })} />)}</Chips>
-          <Small>{t('cal.cat')}</Small>
-          <Chips>{CATS.filter(c => c !== 'project' || P.projects.length).map(c => <Chip key={c} label={t(`cal.cat.${c}` as Key)} on={draft.cat === c} onPress={() => setDraft({ ...draft, cat: c, project: c === 'project' ? draft.project || P.projects[0]?.id : undefined })} />)}</Chips>
-          {draft.cat === 'project' && P.projects.length ? (
-            <>
-              <Small>{t('cal.whichProject')}</Small>
-              <Chips>{P.projects.map(p => <Chip key={p.id} label={p.name} on={draft.project === p.id} onPress={() => setDraft({ ...draft, project: p.id })} />)}</Chips>
-            </>
-          ) : null}
-          {draft.id ? null : (
-            <>
-              <Small>{t('cal.days')}</Small>
-              <Chips>{keys.map(k => <Chip key={k} label={weekday(fromKey(k).getDay())} on={draft.days.includes(k)} onPress={() => setDraft({ ...draft, days: draft.days.includes(k) ? draft.days.filter(x => x !== k) : [...draft.days, k] })} />)}</Chips>
-            </>
-          )}
-          <Button label={t('save')} disabled={!draft.days.length} onPress={commit} />
-          <Row style={{ justifyContent: 'space-between' }}>
-            <LinkButton label={t('plan.cancel')} onPress={() => setDraft(null)} />
-            {draft.id ? <LinkButton label={t('remove')} onPress={() => remove(draft.id!)} /> : null}
-          </Row>
-        </Card>
-      ) : null}
-
       <Card style={{ gap: 4 }}>
         <Row style={{ justifyContent: 'space-between', marginBottom: 6 }}>
           <Eyebrow>{dateLabel(day, { weekday: 'long', day: 'numeric', month: 'long' })}</Eyebrow>
           {items.length ? <Small>{items.filter(i => i.done).length}/{items.length}</Small> : null}
         </Row>
-        {items.length ? items.map((it, n) => (
-          <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderColor: colors.line }}>
+        {items.length ? items.map((it, n) => draft?.id === it.id ? (
+          <View key={it.id} style={{ paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderColor: colors.line }}>{editor}</View>
+        ) : (
+          <View key={it.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: n ? 1 : 0, borderColor: colors.line }}>
             <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: colorOf(P, it) }} />
+            <View style={{ gap: 2 }}>
+              <IconBtn label={t('cal.up')} icon="▲" disabled={n === 0} onPress={() => shift(it.id, -1)} />
+              <IconBtn label={t('cal.down')} icon="▼" disabled={n === items.length - 1} onPress={() => shift(it.id, 1)} />
+            </View>
             <Pressable accessibilityRole="button" onPress={() => openEdit(it)} style={{ flex: 1 }}>
               <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.muted }}>{it.time} – {endTime(it.time, it.dur)}</Text>
               <Text style={{ fontFamily: fonts.semibold, fontSize: 16, color: it.done ? colors.dim : colors.text, textDecorationLine: it.done ? 'line-through' : 'none' }}>{it.title}</Text>
             </Pressable>
+            <IconBtn label={t('cal.edit')} icon="✎" onPress={() => openEdit(it)} />
             <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: !!it.done }} aria-checked={!!it.done} onPress={() => toggle(it.id)} hitSlop={8}
               style={{ width: 28, height: 28, borderRadius: 8, borderWidth: 2, borderColor: it.done ? colors.accent : colors.dim, backgroundColor: it.done ? colors.accent : 'transparent', alignItems: 'center', justifyContent: 'center' }}>
               {it.done ? <Text style={{ color: colors.ink, fontFamily: fonts.heavy }}>✓</Text> : null}
@@ -164,10 +189,11 @@ export function Calendar() {
             <Button small label={t('cal.fillDay')} onPress={() => fillDay(day)} />
           </Stack>
         )}
+        {draft && !draft.id ? <View style={{ paddingTop: 12, marginTop: 8, borderTopWidth: 1, borderColor: colors.line }}>{editor}</View> : null}
       </Card>
 
       <Row style={{ gap: 10 }}>
-        <Button label={`+ ${t('cal.add')}`} onPress={openNew} style={{ flex: 1 }} />
+        <Button label={`+ ${t('cal.add')}`} disabled={!!draft && !draft.id} onPress={openNew} style={{ flex: 1 }} />
         <Button label={t('cal.fillWeek')} variant="ghost" onPress={fillWeek} style={{ flex: 1 }} />
       </Row>
       {items.length ? <LinkButton label={t('cal.clearDay')} onPress={clearDay} /> : null}
@@ -239,6 +265,15 @@ export function CalendarCard({ onOpen }: { onOpen: () => void }) {
         )) : <Muted>{t(all.length ? 'cal.todayDone' : 'cal.todayEmpty')}</Muted>}
         <Text style={{ color: colors.accent, fontFamily: fonts.bold }}>{t('cal.open')} →</Text>
       </Card>
+    </Pressable>
+  );
+}
+
+function IconBtn({ icon, label, onPress, disabled }: { icon: string; label: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} disabled={disabled} onPress={onPress} hitSlop={6}
+      style={{ width: 30, height: 22, borderRadius: 7, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.25 : 1 }}>
+      <Text style={{ color: colors.text, fontSize: 11 }}>{icon}</Text>
     </Pressable>
   );
 }
