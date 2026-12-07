@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import type { CardioType } from './logic/types';
 import { SITE } from './site';
 import { supabase } from './supabase';
 
@@ -58,4 +59,20 @@ export async function readLabel(image: string, lang: string): Promise<Label> {
   if (!r?.name || !(Number(r.kcal100) >= 0)) throw new AiError('no_food');
   const serving = Math.round(n(r.serving, 2000));
   return { name: String(r.name).slice(0, 80), brand: String(r.brand || '').slice(0, 60), kcal100: Math.round(n(r.kcal100, 950)), protein100: Math.round(n(r.protein100, 100) * 10) / 10, serving: serving || null };
+}
+
+// A workout read from a photo of a sports watch or a fitness app screenshot.
+export type WatchWorkout = { type: CardioType; name: string; min: number; km: number; kcal: number; total: boolean; hr: number; date: string; start: string; confidence: string };
+const WATCH_TYPES: CardioType[] = ['run', 'bike', 'walk', 'swim', 'gym', 'hiit', 'other'];
+export async function readWatch(image: string, lang: string, today: string): Promise<WatchWorkout> {
+  const r = await call<any>('watch', { image, lang, today });
+  const n = (v: unknown, max: number) => Math.min(max, Math.max(0, Number(v) || 0));
+  const type = WATCH_TYPES.includes(r?.type) ? (r.type as CardioType) : r?.type ? 'other' : null;
+  const min = Math.round(n(r?.min, 1440));
+  if (!type || !(min || Number(r?.kcal) > 0 || Number(r?.km) > 0)) throw new AiError('no_food');
+  return {
+    type, name: String(r.name || '').slice(0, 30), min, km: Math.round(n(r.km, 500) * 100) / 100, kcal: Math.round(n(r.kcal, 5000)),
+    total: !!r.total, hr: Math.round(n(r.hr, 230)), date: /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : '', start: /^\d{1,2}:\d{2}$/.test(r.start) ? r.start : '',
+    confidence: String(r.confidence || '').slice(0, 12),
+  };
 }

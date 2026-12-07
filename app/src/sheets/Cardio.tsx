@@ -2,20 +2,20 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import type { Point } from '../gps';
 import { fmt, t, Key } from '../i18n';
-import { CARDIO, cardioKcal, pace } from '../logic/day';
+import { cardioKcal, DISTANCE, pace } from '../logic/day';
 import { bodyWeight } from '../logic/strength';
 import type { CardioType } from '../logic/types';
 import { dayLog, useApp } from '../state';
 import { RouteMap } from '../ui/RouteMap';
 import { Button, Chip, Chips, Field, Row, Sheet, Small, Stack, Stat, useToast } from '../ui/kit';
 
-const TYPES = Object.keys(CARDIO) as CardioType[];
+const TYPES = DISTANCE;
 const num = (v: string) => { const n = Number(v.replace(',', '.')); return n > 0 ? n : 0; };
 
-export function CardioSheet({ onClose, initialType = 'run', onLive }: { onClose: () => void; initialType?: CardioType; onLive: (type: CardioType) => void }) {
+export function CardioSheet({ onClose, initialType = 'run', onLive, onWatch }: { onClose: () => void; initialType?: CardioType; onLive: (type: CardioType) => void; onWatch: () => void }) {
   const { S, update } = useApp();
   const toast = useToast();
-  const [type, setType] = useState<CardioType>(initialType);
+  const [type, setType] = useState<CardioType>(TYPES.includes(initialType) ? initialType : 'run');
   const [km, setKm] = useState('');
   const [min, setMin] = useState('');
   const k = num(km), m = num(min);
@@ -34,6 +34,7 @@ export function CardioSheet({ onClose, initialType = 'run', onLive }: { onClose:
       <Stack gap={16}>
         <Chips>{TYPES.map(x => <Chip key={x} label={t(`cardio.${x}` as Key)} on={type === x} onPress={() => setType(x)} />)}</Chips>
         <Button variant="ghost" label={t('cardio.gpsStart')} onPress={() => onLive(type)} />
+        <Button variant="ghost" label={t('watch.cta')} onPress={onWatch} />
         <Row style={{ gap: 12 }}>
           <Field label={t('cardio.km')} value={km} onChangeText={setKm} keyboardType="decimal-pad" placeholder="5" />
           <Field label={t('cardio.min')} value={min} onChangeText={setMin} keyboardType="number-pad" placeholder="30" />

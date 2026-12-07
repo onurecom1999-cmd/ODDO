@@ -12,9 +12,9 @@ const API = () => (KEY().startsWith('sk-ant-') || !process.env.ANTHROPIC_BASE_UR
 const MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 // Per account (or IP) and day. Free gets a taste; Pro is generous but still capped against abuse.
 const LIMITS = {
-  free: { food_photo: 3, food_text: 5, label: 5, tips: 1, plan: 1, creator: 1, template: 1 },
-  pro: { food_photo: 25, food_text: 40, label: 20, tips: 5, plan: 5, creator: 1, template: 1 },
-  ultimate: { food_photo: 40, food_text: 60, label: 30, tips: 10, plan: 10, creator: 15, template: 10 },
+  free: { food_photo: 3, food_text: 5, label: 5, watch: 3, tips: 1, plan: 1, creator: 1, template: 1 },
+  pro: { food_photo: 25, food_text: 40, label: 20, watch: 20, tips: 5, plan: 5, creator: 1, template: 1 },
+  ultimate: { food_photo: 40, food_text: 60, label: 30, watch: 30, tips: 10, plan: 10, creator: 15, template: 10 },
 };
 const LANG = { de: 'German', en: 'English', tr: 'Turkish' };
 
@@ -51,6 +51,21 @@ function prompt(task, b) {
     { type: 'text', text: `This photo shows the nutrition table of a packaged food or drink, maybe with the front of the pack. Read the values per 100 g (or per 100 ml for drinks). If only kJ is given, convert to kcal (divide by 4.184). Read the serving or package size in grams or ml if printed. Name and brand as printed on the pack; if not visible, give a short plain name of the product type in ${lang} and an empty brand.
 Answer only with JSON: {"name":"…","brand":"…","kcal100":0,"protein100":0,"serving":0}
 If no nutrition table can be read, answer {"name":""}.` },
+  ];
+  // A workout summary on a sports watch or its phone app (Apple Watch, Garmin, Samsung, Fitbit, Polar, Huawei, Whoop …): log it without typing.
+  if (task === 'watch') return [
+    { type: 'image', source: imageSource(b.image) },
+    { type: 'text', text: `This is a photo of a sports watch or a screenshot of a fitness app showing a workout (e.g. Apple Watch / Apple Fitness, Garmin Connect, Samsung Health, Fitbit, Polar, Huawei Health, Whoop, Strava). Read the workout.
+- type: run (also treadmill, trail), bike (also indoor cycling, spinning), walk (also hiking), swim, gym (strength, functional strength, weightlifting, core), hiit (intervals, crossfit, bootcamp, kickboxing) or other (yoga, football, tennis, dance, rowing, elliptical, stair stepper and everything else).
+- name: the workout name as shown, translated to ${lang}, max 30 characters.
+- min: total workout time in minutes (round; "0:52:13" = 52, "1:05:40" = 66).
+- km: distance in km (miles x 1.609; swimming metres / 1000); 0 if not shown.
+- kcal: ACTIVE calories ("Active Kilocalories", "Aktive Kalorien", "Aktif kalori", "Move"). Only if just total calories are shown, use those and set total true. Convert kJ to kcal (divide by 4.184).
+- hr: average heart rate in bpm; 0 if not shown.
+- date: the workout date as YYYY-MM-DD if a date is visible (today is ${String(b.today || '').slice(0, 10)}; words like "Today", "Yesterday", "Heute", "Gestern", "Bugün", "Dün" or a weekday count from there), else "".
+- start: start time HH:MM if visible, else "".
+Answer only with JSON: {"type":"…","name":"…","min":0,"km":0,"kcal":0,"total":false,"hr":0,"date":"","start":"","confidence":"high|medium|low"}
+Never guess numbers that are not shown, use 0. If no workout can be read, answer {"type":""}.` },
   ];
   if (task === 'food_text') return `Estimate the nutrition of this meal: "${String(b.text || '').slice(0, 500)}". Write name, item names and hint in ${lang}.\n${FOOD_FORMAT}`;
   if (task === 'tips') return `You are an experienced coach and lifelong athlete who has trained hundreds of people in the gym, at home and on the road. Review this person's last week and give 3 concrete tips for next week, the way a good personal coach talks to their athlete: direct, warm, specific, from experience. Never mention AI or that you are a model.
@@ -127,7 +142,7 @@ async function handle(req, context) {
   try { b = await req.json(); } catch { return json(400, { error: 'bad_json' }); }
   const task = b?.task;
   if (!(task in LIMITS.free)) return json(400, { error: 'task' });
-  if ((task === 'food_photo' || task === 'label') && String(b.image || '').length > 2_500_000) return json(413, { error: 'too_large' });
+  if ((task === 'food_photo' || task === 'label' || task === 'watch') && String(b.image || '').length > 2_500_000) return json(413, { error: 'too_large' });
   if (task === 'template' && JSON.stringify(b.frames || []).length > 4_500_000) return json(413, { error: 'too_large' });
   const content = prompt(task, b);
   if (!content) return json(400, { error: 'task' });

@@ -6,8 +6,9 @@ import type { Routine } from './routines';
 export type Meal = { name: string; kcal: number; protein: number; carbs?: number; fat?: number; img?: string; est?: boolean; time?: string };
 // One logged set. `ex` is the exercise key: the catalog id, or the name for exercises the AI invented.
 export type SetEntry = { ex: string; kg?: number; reps?: number; done?: boolean };
-export type CardioType = 'run' | 'bike' | 'walk' | 'swim';
-export type Cardio = { at?: string; type: CardioType; km: number; min: number; kcal: number; route?: [number, number][] };
+export type CardioType = 'run' | 'bike' | 'walk' | 'swim' | 'gym' | 'hiit' | 'other';
+// name: the workout name as the watch shows it; hr: average heart rate; watch: read from a photo of a sports watch.
+export type Cardio = { at?: string; type: CardioType; km: number; min: number; kcal: number; route?: [number, number][]; name?: string; hr?: number; watch?: boolean };
 
 // The recipe behind a video: structure and style only, never the video itself.
 export type VideoTemplate = {

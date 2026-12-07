@@ -31,13 +31,13 @@ export function Week({ onOpen }: { onOpen: (sheet: string) => void }) {
   const tips = ai || ruleTips(S, w);
   const kinds: ('train' | 'budget' | 'protein' | 'routine')[] = ['train', 'budget', 'protein', ...(S.routines.length ? ['routine' as const] : [])];
 
-  const cardio: Partial<Record<CardioType, { km: number; n: number }>> = {};
-  rows.forEach(r => r.st.l.cardio.forEach(c => { const x = (cardio[c.type] ||= { km: 0, n: 0 }); x.km += c.km; x.n++; }));
+  const cardio: Partial<Record<CardioType, { km: number; n: number; min: number }>> = {};
+  rows.forEach(r => r.st.l.cardio.forEach(c => { const x = (cardio[c.type] ||= { km: 0, n: 0, min: 0 }); x.km += c.km; x.min += c.min; x.n++; }));
 
   const getTips = async () => {
     setLoading(true);
     try {
-      const week = rows.filter(r => !r.before).map(r => ({ date: r.key, trained: r.st.l.trained, kcal: r.st.t.kcal, budget: r.st.allowed, protein: r.st.t.protein, cardio: r.st.l.cardio.map(c => ({ type: c.type, km: c.km, min: c.min })) }));
+      const week = rows.filter(r => !r.before).map(r => ({ date: r.key, trained: r.st.l.trained, kcal: r.st.t.kcal, budget: r.st.allowed, protein: r.st.t.protein, cardio: r.st.l.cardio.map(c => ({ type: c.type, km: c.km, min: c.min, kcal: c.kcal })) }));
       const out = await aiJson<{ tips: Tip[] }>('tips', {
         lang: getLang(), goal: S.profile!.goal, style: S.profile!.style, days: S.profile!.days,
         budget: S.plan!.budget, protein: S.plan!.protein, exercises: exerciseFacts(S), week,
@@ -101,7 +101,7 @@ export function Week({ onOpen }: { onOpen: (sheet: string) => void }) {
         <Card style={{ paddingVertical: 4 }}>
           <View style={{ paddingTop: 12 }}><Eyebrow>{t('week.cardio')}</Eyebrow></View>
           {(Object.keys(cardio) as CardioType[]).filter(k => k in CARDIO).map(k => (
-            <Stat key={k} label={`${t(`cardio.${k}` as Key)} · ${cardio[k]!.n}×`} value={`${fmt(cardio[k]!.km, 1)} km`} />
+            <Stat key={k} label={`${t(`cardio.${k}` as Key)} · ${cardio[k]!.n}×`} value={cardio[k]!.km ? `${fmt(cardio[k]!.km, 1)} km` : `${fmt(cardio[k]!.min)} min`} />
           ))}
         </Card>
       ) : null}
