@@ -75,6 +75,8 @@ export type AppState = {
   coachWeek?: { monday: string; budget?: number; skipped?: boolean };
   // Intermittent fasting: plan in fasting hours, the running fast's start (ms) and finished fasts, newest first.
   fast?: import('./fast').FastState;
+  // The personal week planner (time blocks and projects).
+  planner?: import('./planner').Planner;
 };
 
 export const emptyState: AppState = { profile: null, plan: null, log: {}, progress: [], routines: [], strength: [], startedAt: null };

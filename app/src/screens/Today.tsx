@@ -22,6 +22,7 @@ import { SaveNudge } from '../sheets/SaveNudge';
 import { TrialCard } from '../ui/TrialCard';
 import { InstallCard } from '../ui/InstallCard';
 import { FastCard } from '../sheets/Fast';
+import { CalendarCard } from './Calendar';
 import { CopyDay } from '../ui/CopyDay';
 import { StartWeek } from '../ui/StartWeek';
 
@@ -197,6 +198,8 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
           </Pressable>
         ))}
       </Row>
+
+      {S.example ? null : <CalendarCard onOpen={() => onOpen('cal')} />}
 
       {S.example ? null : <FastCard onOpen={() => onOpen('fast')} />}
 
