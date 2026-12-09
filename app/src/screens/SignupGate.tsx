@@ -1,0 +1,89 @@
+import { ReactNode, useEffect, useState } from 'react';
+import { ActivityIndicator, Text, View } from 'react-native';
+import { account, savedLocally, confirmLink, confirmLogin, linkEmail, sendLogin, validEmail } from '../account';
+import { t } from '../i18n';
+import type { AppState } from '../logic/types';
+import { colors, fonts } from '../theme';
+import { Button, Field, Muted, Screen, Small, Stack, ToastHost, useToast } from '../ui/kit';
+import { InAppWarn } from '../ui/InAppWarn';
+import { Logo } from './Onboarding';
+
+// Onur's rule (2026-12-09): nobody uses ODDO without an account, so no entry can get lost with a browser or phone.
+// The anonymous account from the quick start gets an email + code before the first entry. If the email already
+// has an account, the same screen signs in there instead and brings its data back.
+// Offline or without a backend we cannot sign anyone in, so the app stays usable and asks again on the next start.
+export function SignupGate({ children, onRestored }: { children: ReactNode; onRestored: (s: AppState) => void }) {
+  const toast = useToast();
+  const [state, setState] = useState<'check' | 'ask' | 'ok'>('check');
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState<'link' | 'login' | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const slow = setTimeout(() => { if (live) setState(s => (s === 'check' ? 'ok' : s)); }, 6000);
+    savedLocally().then(ok => ok ? (live && setState('ok')) : account().then(a => { if (live) setState(a && a.anonymous ? 'ask' : 'ok'); }))
+      .catch(() => { if (live) setState('ok'); });
+    return () => { live = false; clearTimeout(slow); };
+  }, []);
+
+  if (state === 'ok') return <>{children}</>;
+  if (state === 'check') return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.accent} /></View>;
+
+  const fail = (e: unknown) => {
+    const m = String((e as Error)?.message || '');
+    toast(/offline|fetch|network/i.test(m) ? t('com.offline') : /expired|invalid|token/i.test(m) ? t('acc.badCode') : t('com.err.failed'));
+  };
+  const send = async () => {
+    if (!validEmail(email)) { toast(t('acc.badEmail')); return; }
+    setBusy(true);
+    try {
+      await linkEmail(email);
+      setSent('link');
+    } catch (e) {
+      // This email already has an account: sign in there instead.
+      if (/already|registered|exists/i.test(String((e as Error)?.message || ''))) {
+        try { await sendLogin(email); setSent('login'); } catch (e2) { fail(e2); }
+      } else fail(e);
+    }
+    setBusy(false);
+  };
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      if (sent === 'login') {
+        const s = await confirmLogin(email, code);
+        if (s) { onRestored(s); toast(t('acc.welcomeBack')); }
+      } else {
+        await confirmLink(email, code);
+        toast(t('acc.saved'));
+      }
+      setState('ok');
+    } catch (e) { fail(e); }
+    setBusy(false);
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <Screen>
+        <View style={{ paddingVertical: 10 }}><Logo /></View>
+        <Stack gap={16} style={{ paddingTop: 20 }}>
+          <InAppWarn />
+          <Text style={{ fontFamily: fonts.display, fontSize: 44, lineHeight: 46, color: colors.text, textTransform: 'uppercase' }}>{t('gate.title')}</Text>
+          <Muted>{t('gate.lead')}</Muted>
+          <Field label={t('acc.email')} value={email} onChangeText={setEmail} placeholder="name@mail.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" editable={!sent} />
+          {sent ? (
+            <>
+              <Field label={t('acc.code')} value={code} onChangeText={setCode} placeholder="123456" keyboardType="number-pad" maxLength={8} autoComplete="one-time-code" />
+              <Button label={t('gate.go')} onPress={confirm} disabled={busy || code.trim().length < 6} />
+              <Small>{sent === 'login' ? t('gate.known', { email: email.trim() }) : t('acc.codeSent', { email: email.trim() })}</Small>
+              <Button small variant="ghost" label={t('acc.other')} onPress={() => { setSent(null); setCode(''); }} />
+            </>
+          ) : <Button label={t('acc.send')} onPress={send} disabled={busy} />}
+          <Small style={{ textAlign: 'center' }}>{t('gate.why')}</Small>
+        </Stack>
+      </Screen>
+      <ToastHost />
+    </View>
+  );
+}
