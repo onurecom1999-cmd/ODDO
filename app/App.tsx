@@ -35,6 +35,7 @@ import { CardioSheet } from './src/sheets/Cardio';
 import { WatchSheet } from './src/sheets/Watch';
 import { CreatorSheet } from './src/sheets/Creator';
 import { AccountSheet } from './src/sheets/Account';
+import { SignupGate } from './src/screens/SignupGate';
 import { ProSheet } from './src/sheets/Pro';
 import { WeightSheet } from './src/sheets/Weight';
 import { LevelSheet, LevelUpSheet } from './src/sheets/Level';
@@ -68,6 +69,10 @@ export default function App() {
     if (Platform.OS !== 'web' || !('serviceWorker' in navigator) || ['localhost', '127.0.0.1'].includes(location.hostname)) return;
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }, []);
+  // Web: ask the browser not to clear ODDO's storage when space runs low (Safari, Chrome).
+  useEffect(() => {
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined') navigator.storage?.persist?.().catch(() => {});
+  }, []);
   useEffect(() => {
     loadState().then(s => { setLang(s.lang ?? detectLang()); setInitial(s); });
   }, []);
@@ -98,11 +103,14 @@ function Root() {
   const ready = S.profile && S.plan && S.onboarded;
   // A gym owner's preview (/app/?demo=studio) with sample data, whatever this device has stored.
   if (studioDemoMode() === 'studio') return <StudioDemo />;
+  const restored = (s: AppState) => { setLang(s.lang ?? detectLang()); replace({ ...emptyState, ...s }); };
   if (!ready && S.biz && !ownPlan) return (
-    <View style={{ flex: 1 }}>
-      <BizHome onOwnPlan={() => setOwnPlan(true)} />
-      <ToastHost />
-    </View>
+    <SignupGate onRestored={restored}>
+      <View style={{ flex: 1 }}>
+        <BizHome onOwnPlan={() => setOwnPlan(true)} />
+        <ToastHost />
+      </View>
+    </SignupGate>
   );
   if (!ready) return (
     <View style={{ flex: 1 }}>
@@ -111,7 +119,8 @@ function Root() {
       <ToastHost />
     </View>
   );
-  return <Main />;
+  // The example plan needs no account; everything real does (Onur, 2026-12-09).
+  return S.example ? <Main /> : <SignupGate onRestored={restored}><Main /></SignupGate>;
 }
 
 function Main() {

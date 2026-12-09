@@ -15,6 +15,14 @@ export async function account(): Promise<AccountInfo | null> {
   return u ? { email: u.email || null, anonymous: !!u.is_anonymous && !u.email } : null;
 }
 
+// From the stored session, without a network round trip: true once an email is on the account.
+export async function savedLocally(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data } = await supabase.auth.getSession();
+  const u = data.session?.user;
+  return !!u && !!u.email && !u.is_anonymous;
+}
+
 const clean = (e: string) => e.trim().toLowerCase();
 export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean(e));
 
