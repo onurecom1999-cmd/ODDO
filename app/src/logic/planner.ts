@@ -36,6 +36,22 @@ export const endTime = (time: string, dur: number) => { const e = Math.min(toMin
 
 export const itemsOn = (P: Planner, day: string) => P.items.filter(i => i.day === day).sort((a, b) => toMin(a.time) - toMin(b.time));
 
+// New start times when the block at `from` is moved to position `to` in a day's sorted list.
+// Each step swaps two neighbours: the later one takes the earlier start, the other follows right after (gap kept).
+export function reorderTimes(list: CalItem[], from: number, to: number): Record<string, string> {
+  const arr = list.map(i => ({ id: i.id, time: i.time, dur: i.dur }));
+  const dir = to > from ? 1 : -1;
+  for (let j = from; j !== to; j += dir) {
+    const [a, b] = dir > 0 ? [j, j + 1] : [j - 1, j];
+    const first = arr[a], second = arr[b];
+    const gap = Math.max(0, toMin(second.time) - toMin(first.time) - first.dur);
+    const start = first.time;
+    second.time = start; first.time = endTime(start, second.dur + gap);
+    arr[a] = second; arr[b] = first;
+  }
+  return Object.fromEntries(arr.map(x => [x.id, x.time]));
+}
+
 export function colorOf(P: Planner, it: CalItem) {
   const p = it.project && P.projects.find(x => x.id === it.project);
   return p ? p.color : CAT_COLOR[it.cat];
