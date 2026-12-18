@@ -20,7 +20,7 @@ export async function savedLocally(): Promise<boolean> {
   if (!supabase) return false;
   const { data } = await supabase.auth.getSession();
   const u = data.session?.user;
-  return !!u && !!u.email && !u.is_anonymous;
+  return !!u && !u.is_anonymous; // email code confirmed, or Google/Apple linked
 }
 
 const clean = (e: string) => e.trim().toLowerCase();
@@ -68,4 +68,124 @@ export async function deleteAccount() {
   }
   await supabase.auth.signOut().catch(() => {});
   resetSession();
+}
+
+// ---- Sign in with Google / Apple ----
+// The buttons show only once the provider is switched on in Supabase (EXPO_PUBLIC_AUTH_GOOGLE / _APPLE = 1),
+// so nobody taps a button that ends in "provider not enabled".
+export type Provider = 'google' | 'apple';
+export const providers = (): Provider[] => {
+  const on = (v?: string) => v === '1' || v === 'true';
+  const list: Provider[] = [];
+  if (on(process.env.EXPO_PUBLIC_AUTH_APPLE) && Platform.OS !== 'android') list.push('apple');
+  if (on(process.env.EXPO_PUBLIC_AUTH_GOOGLE)) list.push('google');
+  return list;
+};
+
+const PENDING = 'oddo.oauth';
+const store = () => { try { return Platform.OS === 'web' ? window.localStorage : null; } catch { return null; } };
+const NATIVE_RETURN = 'oddo://auth';
+const webReturn = () => `${window.location.origin}${window.location.pathname}`;
+const taken = (m: string) => /already|exists|identity_already/i.test(m);
+
+// Result of a social sign-in: 'linked' keeps this device's data on the same account,
+// 'restored' means the Google/Apple account already had ODDO data, which comes back here.
+export type OAuthResult = { kind: 'linked' } | { kind: 'restored'; state: AppState | null } | { kind: 'redirect' } | { kind: 'cancel' };
+
+// The anonymous account from the quick start gets the Google/Apple identity attached (data stays).
+// If that identity already belongs to an ODDO account, we sign in there instead and restore its data.
+export async function signInWith(p: Provider): Promise<OAuthResult> {
+  if (!supabase) throw new Error('offline');
+  if (Platform.OS === 'web') return webOAuth(p, 'link');
+  if (p === 'apple' && Platform.OS === 'ios') return appleNative();
+  return nativeOAuth(p);
+}
+
+// Web: full-page redirect to Google/Apple and back to /app/; finishOAuth() completes it after reload.
+async function webOAuth(p: Provider, step: 'link' | 'login'): Promise<OAuthResult> {
+  const anon = step === 'link' && !!(await userId());
+  store()?.setItem(PENDING, JSON.stringify({ p, step: anon ? 'link' : 'login' }));
+  const opts = { provider: p, options: { redirectTo: webReturn() } } as const;
+  const { error } = anon ? await supabase!.auth.linkIdentity(opts) : await supabase!.auth.signInWithOAuth(opts);
+  if (error) { store()?.removeItem(PENDING); throw error; }
+  return { kind: 'redirect' };
+}
+
+// Called once on start (web). Picks up tokens or an error from the URL after Google/Apple sent the user back.
+export async function finishOAuth(): Promise<OAuthResult | null> {
+  if (Platform.OS !== 'web' || !supabase) return null;
+  const raw = store()?.getItem(PENDING);
+  if (!raw) return null;
+  const pending = JSON.parse(raw) as { p: Provider; step: 'link' | 'login' };
+  const url = new URL(window.location.href);
+  const params = new URLSearchParams(url.hash.replace(/^#/, ''));
+  url.searchParams.forEach((v, k) => params.set(k, v));
+  const clear = () => { store()?.removeItem(PENDING); window.history.replaceState(null, '', webReturn()); };
+  const err = params.get('error_code') || params.get('error_description') || params.get('error');
+  if (err) {
+    if (pending.step === 'link' && taken(err)) return webOAuth(pending.p, 'login'); // identity has its own account: sign in there
+    clear();
+    if (/denied|cancel/i.test(err)) return { kind: 'cancel' };
+    throw new Error(err);
+  }
+  const access = params.get('access_token'), refresh = params.get('refresh_token'), code = params.get('code');
+  if (access && refresh) {
+    const { error } = await supabase.auth.setSession({ access_token: access, refresh_token: refresh });
+    if (error) { clear(); throw error; }
+  } else if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    if (error) { clear(); throw error; }
+  } else { clear(); return null; }
+  clear();
+  resetSession();
+  return pending.step === 'login' ? { kind: 'restored', state: await restore() } : { kind: 'linked' };
+}
+
+// Native: in-app browser sheet, back via oddo://auth.
+async function nativeOAuth(p: Provider, step: 'link' | 'login' = 'link'): Promise<OAuthResult> {
+  const WebBrowser = await import('expo-web-browser');
+  const anon = step === 'link' && !!(await userId());
+  const opts = { provider: p, options: { redirectTo: NATIVE_RETURN, skipBrowserRedirect: true } } as const;
+  const { data, error } = anon ? await supabase!.auth.linkIdentity(opts) : await supabase!.auth.signInWithOAuth(opts);
+  if (error) throw error;
+  const res = await WebBrowser.openAuthSessionAsync(data.url!, NATIVE_RETURN);
+  if (res.type !== 'success') return { kind: 'cancel' };
+  const u = new URL(res.url.replace('oddo://auth', 'https://x/auth'));
+  const params = new URLSearchParams(u.hash.replace(/^#/, ''));
+  u.searchParams.forEach((v, k) => params.set(k, v));
+  const err = params.get('error_code') || params.get('error_description') || params.get('error');
+  if (err) {
+    if (anon && taken(err)) return nativeOAuth(p, 'login');
+    throw new Error(err);
+  }
+  const access = params.get('access_token'), refresh = params.get('refresh_token'), code = params.get('code');
+  const { error: e2 } = access && refresh
+    ? await supabase!.auth.setSession({ access_token: access, refresh_token: refresh })
+    : await supabase!.auth.exchangeCodeForSession(code || '');
+  if (e2) throw e2;
+  resetSession();
+  return anon ? { kind: 'linked' } : { kind: 'restored', state: await restore() };
+}
+
+// iPhone: Apple's own sheet (Face ID), then the identity token goes to Supabase.
+async function appleNative(): Promise<OAuthResult> {
+  const Apple = await import('expo-apple-authentication');
+  let cred;
+  try {
+    cred = await Apple.signInAsync({ requestedScopes: [Apple.AppleAuthenticationScope.FULL_NAME, Apple.AppleAuthenticationScope.EMAIL] });
+  } catch (e) {
+    if ((e as { code?: string })?.code === 'ERR_REQUEST_CANCELED') return { kind: 'cancel' };
+    throw e;
+  }
+  if (!cred.identityToken) throw new Error('apple token missing');
+  const token = { provider: 'apple' as const, token: cred.identityToken };
+  if (await userId()) {
+    const { error } = await supabase!.auth.linkIdentity(token);
+    if (!error) { resetSession(); return { kind: 'linked' }; }
+    if (!taken(error.message)) throw error;
+  }
+  const { error } = await supabase!.auth.signInWithIdToken(token);
+  if (error) throw error;
+  resetSession();
+  return { kind: 'restored', state: await restore() };
 }

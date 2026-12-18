@@ -635,6 +635,9 @@ export const de = {
   'pro.cta': 'ODDO Pro ansehen',
   'food.err.upgrade': 'Deine kostenlosen KI-Schätzungen für heute sind aufgebraucht. Trag die Werte unten selbst ein oder hol dir Pro.',
   // account
+  'auth.apple': 'Weiter mit Apple',
+  'auth.google': 'Weiter mit Google',
+  'auth.or': 'oder mit E-Mail',
   'acc.title': 'Konto sichern',
   'acc.loginTitle': 'Mit Konto anmelden',
   'acc.lead': 'Mit deiner E-Mail bleiben Plan, Verlauf und Gruppen erhalten, auch wenn du das Handy wechselst. Kein Passwort, du bekommst einen Code.',

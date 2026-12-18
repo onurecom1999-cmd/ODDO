@@ -636,6 +636,9 @@ export const en: Record<Key, string> = {
   'pro.cta': 'See ODDO Pro',
   'food.err.upgrade': 'Your free AI estimates for today are used up. Enter the values below yourself or get Pro.',
   // account
+  'auth.apple': 'Continue with Apple',
+  'auth.google': 'Continue with Google',
+  'auth.or': 'or with email',
   'acc.title': 'Save your account',
   'acc.loginTitle': 'Sign in',
   'acc.lead': 'With your email, your plan, history and groups stay with you, even on a new phone. No password, you get a code.',
