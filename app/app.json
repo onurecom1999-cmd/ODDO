@@ -11,7 +11,8 @@
       "bundleIdentifier": "app.oddo.coach",
       "config": {
         "usesNonExemptEncryption": false
-      }
+      },
+      "usesAppleSignIn": true
     },
     "android": {
       "adaptiveIcon": {
@@ -72,13 +73,16 @@
         {
           "color": "#d4ff3a"
         }
-      ]
+      ],
+      "expo-apple-authentication",
+      "expo-web-browser"
     ],
     "owner": "oddosportsapp",
     "extra": {
       "eas": {
         "projectId": "873d5a79-b5d8-434c-98e0-955c0cffd126"
       }
-    }
+    },
+    "scheme": "oddo"
   }
 }

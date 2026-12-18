@@ -636,6 +636,9 @@ export const tr: Record<Key, string> = {
   'pro.cta': 'ODDO Pro\'ya bak',
   'food.err.upgrade': 'Bugünkü ücretsiz YZ tahminlerin bitti. Değerleri aşağıya kendin gir ya da Pro al.',
   // account
+  'auth.apple': 'Apple ile devam et',
+  'auth.google': 'Google ile devam et',
+  'auth.or': 'veya e-posta ile',
   'acc.title': 'Hesabını kaydet',
   'acc.loginTitle': 'Hesapla giriş yap',
   'acc.lead': 'E-postanla planın, geçmişin ve grupların telefon değiştirsen bile seninle kalır. Şifre yok, sana bir kod gelir.',

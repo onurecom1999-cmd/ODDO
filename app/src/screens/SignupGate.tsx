@@ -1,11 +1,12 @@
 import { ReactNode, useEffect, useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
-import { account, savedLocally, confirmLink, confirmLogin, linkEmail, sendLogin, validEmail } from '../account';
+import { account, finishOAuth, OAuthResult, savedLocally, confirmLink, confirmLogin, linkEmail, sendLogin, validEmail } from '../account';
 import { t } from '../i18n';
 import type { AppState } from '../logic/types';
 import { colors, fonts } from '../theme';
 import { Button, Field, Muted, Screen, Small, Stack, ToastHost, useToast } from '../ui/kit';
 import { InAppWarn } from '../ui/InAppWarn';
+import { SocialLogin } from '../ui/SocialLogin';
 import { Logo } from './Onboarding';
 
 // Onur's rule (2026-12-09): nobody uses ODDO without an account, so no entry can get lost with a browser or phone.
@@ -22,10 +23,17 @@ export function SignupGate({ children, onRestored }: { children: ReactNode; onRe
   useEffect(() => {
     let live = true;
     const slow = setTimeout(() => { if (live) setState(s => (s === 'check' ? 'ok' : s)); }, 6000);
+    // Back from Google/Apple (web redirect): finish that first, then decide.
+    finishOAuth().then(r => { if (r) social(r); }, () => toast(t('com.err.failed'))).finally(() =>
     savedLocally().then(ok => ok ? (live && setState('ok')) : account().then(a => { if (live) setState(a && a.anonymous ? 'ask' : 'ok'); }))
-      .catch(() => { if (live) setState('ok'); });
+      .catch(() => { if (live) setState('ok'); }));
     return () => { live = false; clearTimeout(slow); };
   }, []);
+
+  function social(r: OAuthResult) {
+    if (r.kind === 'restored') { if (r.state) onRestored(r.state); toast(t('acc.welcomeBack')); setState('ok'); }
+    else if (r.kind === 'linked') { toast(t('acc.saved')); setState('ok'); }
+  }
 
   if (state === 'ok') return <>{children}</>;
   if (state === 'check') return <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}><ActivityIndicator color={colors.accent} /></View>;
@@ -71,6 +79,7 @@ export function SignupGate({ children, onRestored }: { children: ReactNode; onRe
           <InAppWarn />
           <Text style={{ fontFamily: fonts.display, fontSize: 44, lineHeight: 46, color: colors.text, textTransform: 'uppercase' }}>{t('gate.title')}</Text>
           <Muted>{t('gate.lead')}</Muted>
+          {sent ? null : <SocialLogin onDone={social} />}
           <Field label={t('acc.email')} value={email} onChangeText={setEmail} placeholder="name@mail.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" editable={!sent} />
           {sent ? (
             <>

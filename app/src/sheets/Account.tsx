@@ -3,6 +3,7 @@ import { account, AccountInfo, confirmLink, confirmLogin, linkEmail, sendLogin, 
 import { t } from '../i18n';
 import type { AppState } from '../logic/types';
 import { colors } from '../theme';
+import { SocialLogin } from '../ui/SocialLogin';
 import { Bold, Button, Card, Field, Muted, Sheet, Small, Stack, useToast } from '../ui/kit';
 
 // mode 'save': add an email to this device's account. mode 'login': bring an account to this device.
@@ -49,6 +50,10 @@ export function AccountSheet({ mode, onClose, onRestored }: { mode: 'save' | 'lo
           ) : (
             <>
               <Muted>{mode === 'save' ? t('acc.lead') : t('acc.loginLead')}</Muted>
+              {sent ? null : <SocialLogin onDone={r => {
+                if (r.kind === 'restored') { if (r.state) onRestored?.(r.state); onClose(); toast(t('acc.welcomeBack')); }
+                else if (r.kind === 'linked') { account().then(setInfo); toast(t('acc.saved')); if (mode === 'login') onClose(); }
+              }} />}
               <Field label={t('acc.email')} value={email} onChangeText={setEmail} placeholder="name@mail.com" keyboardType="email-address" autoCapitalize="none" autoComplete="email" editable={!sent} />
               {sent ? (
                 <>
