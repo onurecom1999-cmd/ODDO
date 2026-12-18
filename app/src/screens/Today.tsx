@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { fmt, Key, LOCALE, getLang, t } from '../i18n';
 import { dayKey, dayNumber, dayScore, dayStatus, emblemKey, isTrainingDay, routineState, sessionFor, streakInfo, cardioBonus, cardioName, fromKey, addDays } from '../logic/day';
@@ -21,6 +21,8 @@ const levelDay = (S: Parameters<typeof dayXp>[0], k: string) => { const x = dayX
 import { SaveNudge } from '../sheets/SaveNudge';
 import { TrialCard } from '../ui/TrialCard';
 import { InstallCard } from '../ui/InstallCard';
+import { InAppWarn } from '../ui/InAppWarn';
+import { account } from '../account';
 import { FastCard } from '../sheets/Fast';
 import { CalendarCard } from './Calendar';
 import { CopyDay } from '../ui/CopyDay';
@@ -28,6 +30,8 @@ import { StartWeek } from '../ui/StartWeek';
 
 export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => void; studioTick?: number }) {
   const { S, update } = useApp();
+  const [saved, setSaved] = useState(false);
+  useEffect(() => { if (!S.example) account().then(a => setSaved(!!a && !a.anonymous), () => {}); }, [S.example]);
   const toast = useToast();
   const [sheet, setSheet] = useState<{ type: 'routine'; id: string } | { type: 'routines' } | null>(null);
   const key = dayKey();
@@ -101,6 +105,7 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
 
   return (
     <Stack gap={18} style={{ paddingTop: 6 }}>
+      {S.example ? null : <InAppWarn />}
       <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
         <View>
           <Eyebrow>{new Date().toLocaleDateString(LOCALE[getLang()], { weekday: 'long', day: 'numeric', month: 'long' })}</Eyebrow>
@@ -191,7 +196,7 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
       {S.example ? null : <TrialCard onPro={() => onOpen('pro')} />}
       <SaveNudge onSave={() => onOpen('account')} />
       {/* From the first ticked item on, or from day 2: so the first minutes stay about the plan. */}
-      {S.example || (score.done === 0 && dayNumber(S, key) <= 1) ? null : <InstallCard />}
+      {S.example || (score.done === 0 && dayNumber(S, key) <= 1) ? null : <InstallCard saved={saved} />}
 
       <Row style={{ gap: 10 }}>
         {quick.map(q => (
