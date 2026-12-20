@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { fmt1, t } from '../i18n';
 import { dayKey, peekLog, sessionFor } from '../logic/day';
 import { demoFrames } from '../logic/demo';
+import { setsKcal } from '../logic/burn';
 import { EX, swapOptions } from '../logic/exercises';
 import { XP } from '../logic/level';
 import { exKey, exName, exNote, sessionTitle } from '../logic/names';
@@ -33,6 +34,7 @@ export function TrainSheet({ onClose }: { onClose: () => void }) {
   const total = session.exercises.reduce((a, e) => a + e.sets, 0);
   const done = Object.values(l.sets).filter(x => x?.done).length;
   const restFor = S.profile!.style === 'gym' ? 90 : S.profile!.style === 'kb' ? 75 : 60;
+  const kcalAll = Math.round(setsKcal(Object.values(l.sets), S.profile!.weight, restFor));
   const [restEnd, setRestEnd] = useState<number | null>(null);
   const [swapAt, setSwapAt] = useState<number | null>(null);
   const [howAt, setHowAt] = useState<number | null>(null);
@@ -90,12 +92,13 @@ export function TrainSheet({ onClose }: { onClose: () => void }) {
           const prev = past(S, ex)[0];
           const unit = timed ? t('secShort') : t('repsShort');
           const sk = stdKey(ex);
+          const exKcal = Math.round(setsKcal(Object.entries(l.sets).filter(([k]) => k.startsWith(i + '.')).map(([, x]) => x), S.profile!.weight, restFor));
           const best = sk ? Object.values(l.sets).filter(x => x?.done && x.ex === ex).reduce((a, x) => Math.max(a, score(sk, x.kg, x.reps)), 0) : 0;
           return (
             <View key={i} style={{ paddingVertical: 14, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line, gap: 8 }}>
               <View style={{ gap: 3 }}>
                 <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 17 }}>{exName(e)}</Text>
-                <Small>{t('train.target', { sets: e.sets, reps: e.reps })}{exNote(e) ? ' · ' + exNote(e) : ''}</Small>
+                <Small>{t('train.target', { sets: e.sets, reps: e.reps })}{exNote(e) ? ' · ' + exNote(e) : ''}{exKcal ? ' · ' + t('train.kcal', { n: exKcal }) : ''}</Small>
                 <View style={{ flexDirection: 'row', gap: 18 }}>
                   <Pressable accessibilityRole="button" accessibilityState={{ expanded: howAt === i }} hitSlop={6} onPress={() => setHowAt(howAt === i ? null : i)}>
                     <Text style={{ color: colors.accent, fontFamily: fonts.bold, fontSize: 13 }}>{howAt === i ? t('train.howClose') : t('train.how')}</Text>
@@ -141,6 +144,7 @@ export function TrainSheet({ onClose }: { onClose: () => void }) {
           );
         })}
       </Card>
+      {kcalAll ? <Small style={{ textAlign: 'center' }}>{t('train.kcalTotal', { n: kcalAll })}</Small> : null}
       <Button label={t('train.finish', { done, total })} disabled={done < Math.ceil(total / 2)} onPress={finish} />
       {restEnd ? <View style={{ height: 90 }} /> : null}
     </Sheet>

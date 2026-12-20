@@ -234,6 +234,8 @@ export const en: Record<Key, string> = {
   // training
   'train.lead': 'Log what you managed in each set and tick it off. We use it to shape your next week.',
   'train.target': 'Target: {sets} × {reps}',
+  'train.kcal': 'about {n} kcal',
+  'train.kcalTotal': 'About {n} kcal burned so far (estimate from weight, reps and rest)',
   'train.last': 'Last time:',
   'train.set': 'Set {n}',
   'train.finish': 'Finish session · {done}/{total}',

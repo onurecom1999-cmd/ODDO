@@ -233,6 +233,8 @@ export const de = {
   // training
   'train.lead': 'Trag pro Satz ein, was du geschafft hast, und hak ihn ab. Daraus berechnen wir deine nächste Woche.',
   'train.target': 'Ziel: {sets} × {reps}',
+  'train.kcal': 'ca. {n} kcal',
+  'train.kcalTotal': 'Bisher ca. {n} kcal verbrannt (Schätzung aus Gewicht, Wiederholungen und Pausen)',
   'train.last': 'Letztes Mal:',
   'train.set': 'Satz {n}',
   'train.finish': 'Einheit abschließen · {done}/{total}',
