@@ -33,6 +33,7 @@ import { StudioDemo } from './src/screens/StudioDemo';
 import { studioDemoMode } from './src/studioDemo';
 import { CardioSheet } from './src/sheets/Cardio';
 import { WatchSheet } from './src/sheets/Watch';
+import { ForecastSheet } from './src/sheets/Forecast';
 import { CreatorSheet } from './src/sheets/Creator';
 import { AccountSheet } from './src/sheets/Account';
 import { SignupGate } from './src/screens/SignupGate';
@@ -219,6 +220,7 @@ function Main() {
       {sheet === 'train' ? <TrainSheet onClose={close} /> : null}
       {sheet?.startsWith('cardio') && !sheet.endsWith(':live') ? <CardioSheet onClose={close} initialType={(sheet.split(':')[1] || 'run') as CardioType} onLive={type => setSheet(`cardio:${type}:live`)} onWatch={() => setSheet('watch')} /> : null}
       {sheet?.startsWith('cardio') && sheet.endsWith(':live') ? <LiveRecord onClose={close} type={(sheet.split(':')[1] || 'run') as CardioType} /> : null}
+      {sheet === 'forecast' ? <ForecastSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'watch' ? <WatchSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'reward' ? <RewardSheet onClose={() => { close(); askReview(); }} /> : null}
       {sheet?.startsWith('settings') ? <SettingsSheet initial={sheet.split(':')[1] as SettingsPage | undefined} onClose={close} onOpen={open} /> : null}
