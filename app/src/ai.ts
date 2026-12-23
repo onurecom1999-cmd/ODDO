@@ -76,3 +76,19 @@ export async function readWatch(image: string, lang: string, today: string): Pro
     confidence: String(r.confidence || '').slice(0, 12),
   };
 }
+
+// A photo of the fridge or pantry: what is in it, and 3 meals to cook from it at about `kcal` each.
+export type FridgeRecipe = { name: string; mins: number; kcal: number; protein: number; carbs: number; fat: number; uses: { name: string; g: number }[]; extra: string[]; steps: string[] };
+export async function fridgeRecipes(image: string, lang: string, kcal: number, goal: string): Promise<{ seen: string[]; recipes: FridgeRecipe[] }> {
+  const r = await call<any>('fridge', { image, lang, kcal, goal });
+  const n = (v: unknown, max: number) => Math.round(Math.min(max, Math.max(0, Number(v) || 0)));
+  const s = (v: unknown, len: number) => String(v ?? '').slice(0, len);
+  const recipes = (Array.isArray(r?.recipes) ? r.recipes : []).slice(0, 3).map((x: any): FridgeRecipe => ({
+    name: s(x?.name, 60), mins: n(x?.mins, 120), kcal: n(x?.kcal, 3000), protein: n(x?.protein, 300), carbs: n(x?.carbs, 500), fat: n(x?.fat, 300),
+    uses: (Array.isArray(x?.uses) ? x.uses : []).slice(0, 12).map((u: any) => ({ name: s(u?.name, 40), g: n(u?.g, 2000) })).filter((u: { name: string }) => u.name),
+    extra: (Array.isArray(x?.extra) ? x.extra : []).slice(0, 3).map((e: unknown) => s(e, 40)).filter(Boolean),
+    steps: (Array.isArray(x?.steps) ? x.steps : []).slice(0, 8).map((e: unknown) => s(e, 240)).filter(Boolean),
+  })).filter((x: FridgeRecipe) => x.name && x.kcal);
+  if (!recipes.length) throw new AiError('no_food');
+  return { seen: (Array.isArray(r?.seen) ? r.seen : []).slice(0, 20).map((e: unknown) => s(e, 30)).filter(Boolean), recipes };
+}
