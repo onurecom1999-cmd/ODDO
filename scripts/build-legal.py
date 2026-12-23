@@ -83,6 +83,7 @@ ODDO ist ein Fitness-Coach. Wir verarbeiten nur, was die App dafür braucht, ver
 - Supabase (Server in Frankfurt, EU): Konten, Sicherung, Community
 - Netlify (USA): Website, App-Auslieferung, Server-Funktionen, Warteliste
 - Anthropic (USA): KI-Schätzungen und Wochentipps; Daten über die API werden laut Anbieter nicht zum Training verwendet
+- Google (USA, Gemini): nur wenn du mit Pro das 6-Wochen-Bild erstellst und zustimmst; dein Foto wird für dieses eine Bild übertragen und von ODDO nicht auf dem Server gespeichert
 - CARTO (Spanien/USA): Kartenbilder beim Laufen und Radfahren; dabei werden nur deine IP-Adresse und der Kartenausschnitt übertragen, nicht deine Strecke
 - Open Food Facts (Frankreich): Produktdaten, wenn du einen Barcode scannst; übertragen werden nur der Barcode und deine IP-Adresse
 - Produkte, die du selbst einträgst (Barcode, Name, Marke, Nährwerte), sind für alle ODDO-Nutzer sichtbar. Dein Konto wird dazu gespeichert, aber niemandem angezeigt, damit nur du deinen Eintrag ändern kannst. Das Foto der Nährwerttabelle wird nur zum Auslesen an Anthropic geschickt und nicht gespeichert
@@ -132,6 +133,7 @@ ODDO is a fitness coach. We only process what the app needs for that, never sell
 - Supabase (servers in Frankfurt, EU): accounts, backup, community
 - Netlify (USA): website, app delivery, server functions, waitlist
 - Anthropic (USA): AI estimates and weekly tips; per the provider, API data is not used for training
+- Google (USA, Gemini): only when you create the 6-week picture with Pro and agree; your photo is sent for that one picture and ODDO does not store it on the server
 - CARTO (Spain/USA): map images for runs and rides; only your IP address and the map area are sent, not your route
 - Open Food Facts (France): product data when you scan a barcode; only the barcode and your IP address are sent
 - Products you add yourself (barcode, name, brand, nutrition values) are visible to everyone on ODDO. Your account is stored with them but never shown, so only you can change your entry. The photo of the nutrition table is sent to Anthropic only to read the values and is not stored
@@ -181,6 +183,7 @@ ODDO bir fitness koçudur. Sadece uygulamanın bunun için ihtiyaç duyduğu ver
 - Supabase (sunucular Frankfurt, AB): hesaplar, yedek, topluluk
 - Netlify (ABD): web sitesi, uygulama dağıtımı, sunucu fonksiyonları, bekleme listesi
 - Anthropic (ABD): YZ tahminleri ve haftalık ipuçları; sağlayıcıya göre API verileri eğitim için kullanılmaz
+- Google (ABD, Gemini): yalnızca Pro ile 6 haftalık görseli oluşturup onay verdiğinde; fotoğrafın bu tek görsel için gönderilir ve ODDO onu sunucuda saklamaz
 - CARTO (İspanya/ABD): koşu ve bisiklette harita görüntüleri; yalnızca IP adresin ve harita bölgesi iletilir, rotan değil
 - Open Food Facts (Fransa): barkod taradığında ürün bilgileri; yalnızca barkod ve IP adresin iletilir
 - Kendin eklediğin ürünler (barkod, ad, marka, besin değerleri) tüm ODDO kullanıcılarına görünür. Hesabın bu kayıtla saklanır ama kimseye gösterilmez, böylece kaydını yalnızca sen değiştirebilirsin. Besin tablosunun fotoğrafı yalnızca değerleri okumak için Anthropic'e gönderilir ve saklanmaz

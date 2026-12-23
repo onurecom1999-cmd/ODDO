@@ -77,6 +77,25 @@ export async function readWatch(image: string, lang: string, today: string): Pro
   };
 }
 
+// "You in 6 weeks": the person's photo edited into a realistic preview (Pro). Returns the image as a data URL.
+const FORECAST = `${BASE}/.netlify/functions/forecast`;
+export async function forecastImage(image: string, info: { kg: number; trainings: number; goal: string }): Promise<string> {
+  let token = '';
+  try { token = (await supabase?.auth.getSession())?.data.session?.access_token || ''; } catch {}
+  let res: Response;
+  try {
+    res = await fetch(FORECAST, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ image, ...info }) });
+  } catch { throw new AiError('offline'); }
+  if (res.status === 402) throw new AiError('upgrade');
+  if (res.status === 429) throw new AiError('limit');
+  if (res.status === 422) throw new AiError('no_food');
+  if (res.status === 404 || res.status === 503) throw new AiError('unavailable');
+  if (!res.ok) throw new AiError('failed');
+  const r = await res.json();
+  if (!r?.image) throw new AiError('failed');
+  return String(r.image);
+}
+
 // A photo of the fridge or pantry: what is in it, and 3 meals to cook from it at about `kcal` each.
 export type FridgeRecipe = { name: string; mins: number; kcal: number; protein: number; carbs: number; fat: number; uses: { name: string; g: number }[]; extra: string[]; steps: string[] };
 export async function fridgeRecipes(image: string, lang: string, kcal: number, goal: string): Promise<{ seen: string[]; recipes: FridgeRecipe[] }> {

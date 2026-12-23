@@ -78,6 +78,8 @@ export type AppState = {
   fast?: import('./fast').FastState;
   // The personal week planner (time blocks and projects).
   planner?: import('./planner').Planner;
+  // Latest "you in 6 weeks" preview (Pro): the day, both photos (small JPEGs) and the projected change in kg.
+  forecast?: { date: string; before: string; after: string; kg: number };
 };
 
 export const emptyState: AppState = { profile: null, plan: null, log: {}, progress: [], routines: [], strength: [], startedAt: null };
