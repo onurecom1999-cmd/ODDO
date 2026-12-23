@@ -1,10 +1,10 @@
 import { ReactNode, useEffect, useState } from 'react';
-import { ActivityIndicator, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { account, finishOAuth, OAuthResult, savedLocally, confirmLink, confirmLogin, linkEmail, sendLogin, validEmail } from '../account';
 import { t } from '../i18n';
 import type { AppState } from '../logic/types';
 import { colors, fonts } from '../theme';
-import { Button, Field, LinkButton, Muted, Row, Screen, Small, Stack, ToastHost, useToast } from '../ui/kit';
+import { Button, Field, Muted, Row, Screen, Small, Stack, ToastHost, useToast } from '../ui/kit';
 import { InAppWarn } from '../ui/InAppWarn';
 import { SocialLogin } from '../ui/SocialLogin';
 import { Logo } from './Onboarding';
@@ -74,9 +74,14 @@ export function SignupGate({ children, onRestored, onBack }: { children: ReactNo
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <Row style={{ justifyContent: 'space-between', paddingVertical: 10 }}>
+        <Row style={{ gap: 12, paddingVertical: 10 }}>
+          {onBack && !sent ? (
+            <Pressable accessibilityRole="button" accessibilityLabel={t('back')} onPress={onBack} hitSlop={12}
+              style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+              <Text style={{ color: colors.text, fontSize: 24, lineHeight: 26, marginTop: -2, marginLeft: -2 }}>‹</Text>
+            </Pressable>
+          ) : null}
           <Logo />
-          {onBack && !sent ? <LinkButton label={`‹ ${t('back')}`} onPress={onBack} /> : null}
         </Row>
         <Stack gap={16} style={{ paddingTop: 20 }}>
           <InAppWarn />
