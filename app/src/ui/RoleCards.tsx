@@ -9,12 +9,12 @@ export type Role = 'me' | 'coach' | 'studio' | 'code';
 const ROLES: { k: Role; icon: IconName }[] = [{ k: 'me', icon: 'train' }, { k: 'code', icon: 'code' }, { k: 'coach', icon: 'coach' }, { k: 'studio', icon: 'studio' }];
 
 // The four ways to use ODDO, on the start screen and in the tour. A code opens a field right under its card.
-export function RoleCards({ onPick, onCode, codeHint, meSub, busy }: { onPick: (r: Exclude<Role, 'code'>) => void; onCode: (code: string) => void; codeHint: string; meSub?: string; busy?: boolean }) {
+export function RoleCards({ onPick, onCode, codeHint, meSub, busy, only }: { onPick: (r: Exclude<Role, 'code'>) => void; onCode: (code: string) => void; codeHint: string; meSub?: string; busy?: boolean; only?: Role[] }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState('');
   return (
     <>
-      {ROLES.map(({ k, icon }) => (
+      {ROLES.filter(r => !only || only.includes(r.k)).map(({ k, icon }) => (
         <View key={k} style={{ gap: 10 }}>
           <Pressable accessibilityRole="button" testID={`role-${k}`} onPress={() => (k === 'code' ? setOpen(o => !o) : onPick(k))}>
             {({ pressed }) => (
