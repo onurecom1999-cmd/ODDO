@@ -234,6 +234,8 @@ export const tr: Record<Key, string> = {
   // training
   'train.lead': 'Her sette başardığını gir ve işaretle. Gelecek haftanı buna göre hesaplıyoruz.',
   'train.target': 'Hedef: {sets} × {reps}',
+  'train.kcal': 'yakl. {n} kcal',
+  'train.kcalTotal': 'Şu ana kadar yakl. {n} kcal yakıldı (ağırlık, tekrar ve molalardan tahmin)',
   'train.last': 'Geçen sefer:',
   'train.set': 'Set {n}',
   'train.finish': 'Antrenmanı bitir · {done}/{total}',
