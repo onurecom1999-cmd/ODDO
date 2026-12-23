@@ -4,7 +4,7 @@ import { account, finishOAuth, OAuthResult, savedLocally, confirmLink, confirmLo
 import { t } from '../i18n';
 import type { AppState } from '../logic/types';
 import { colors, fonts } from '../theme';
-import { Button, Field, Muted, Screen, Small, Stack, ToastHost, useToast } from '../ui/kit';
+import { Button, Field, LinkButton, Muted, Row, Screen, Small, Stack, ToastHost, useToast } from '../ui/kit';
 import { InAppWarn } from '../ui/InAppWarn';
 import { SocialLogin } from '../ui/SocialLogin';
 import { Logo } from './Onboarding';
@@ -13,7 +13,7 @@ import { Logo } from './Onboarding';
 // The anonymous account from the quick start gets an email + code before the first entry. If the email already
 // has an account, the same screen signs in there instead and brings its data back.
 // Offline or without a backend we cannot sign anyone in, so the app stays usable and asks again on the next start.
-export function SignupGate({ children, onRestored }: { children: ReactNode; onRestored: (s: AppState) => void }) {
+export function SignupGate({ children, onRestored, onBack }: { children: ReactNode; onRestored: (s: AppState) => void; onBack?: () => void }) {
   const toast = useToast();
   const [state, setState] = useState<'check' | 'ask' | 'ok'>('check');
   const [email, setEmail] = useState('');
@@ -74,7 +74,10 @@ export function SignupGate({ children, onRestored }: { children: ReactNode; onRe
   return (
     <View style={{ flex: 1 }}>
       <Screen>
-        <View style={{ paddingVertical: 10 }}><Logo /></View>
+        <Row style={{ justifyContent: 'space-between', paddingVertical: 10 }}>
+          <Logo />
+          {onBack && !sent ? <LinkButton label={`‹ ${t('back')}`} onPress={onBack} /> : null}
+        </Row>
         <Stack gap={16} style={{ paddingTop: 20 }}>
           <InAppWarn />
           <Text style={{ fontFamily: fonts.display, fontSize: 44, lineHeight: 46, color: colors.text, textTransform: 'uppercase' }}>{t('gate.title')}</Text>

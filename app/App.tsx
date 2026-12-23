@@ -104,8 +104,11 @@ function Root() {
   // A gym owner's preview (/app/?demo=studio) with sample data, whatever this device has stored.
   if (studioDemoMode() === 'studio') return <StudioDemo />;
   const restored = (s: AppState) => { setLang(s.lang ?? detectLang()); replace({ ...emptyState, ...s }); };
+  // Back from the sign-up screen to the start screen. Only offered while nothing is logged yet, so nothing can get lost.
+  const fresh = !Object.keys(S.log || {}).length;
+  const back = fresh ? () => { setOwnPlan(false); replace({ ...emptyState, lang: S.lang }); } : undefined;
   if (!ready && S.biz && !ownPlan) return (
-    <SignupGate onRestored={restored}>
+    <SignupGate onRestored={restored} onBack={back}>
       <View style={{ flex: 1 }}>
         <BizHome onOwnPlan={() => setOwnPlan(true)} />
         <ToastHost />
@@ -120,7 +123,7 @@ function Root() {
     </View>
   );
   // The example plan needs no account; everything real does (Onur, 2026-12-09).
-  return S.example ? <Main /> : <SignupGate onRestored={restored}><Main /></SignupGate>;
+  return S.example ? <Main /> : <SignupGate onRestored={restored} onBack={back}><Main /></SignupGate>;
 }
 
 function Main() {
