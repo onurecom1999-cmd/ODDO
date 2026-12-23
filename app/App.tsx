@@ -228,7 +228,7 @@ function Main() {
       {sheet === 'earn' ? <EarnSheet onClose={close} /> : null}
       {sheet === 'idea' ? <IdeaSheet onClose={close} /> : null}
       {sheet === 'fast' ? <FastSheet onClose={close} /> : null}
-      {sheet === 'recipes' ? <RecipesSheet onClose={close} /> : null}
+      {sheet === 'recipes' ? <RecipesSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
       {sheet === 'tour' ? <TourSheet remindOnly onClose={() => { close(); update(d => { d.tour = TOUR; }); }}
         onBusiness={() => { update(d => { d.tour = TOUR; }); setSheet('business'); }}

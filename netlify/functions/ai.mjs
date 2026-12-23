@@ -12,9 +12,9 @@ const API = () => (KEY().startsWith('sk-ant-') || !process.env.ANTHROPIC_BASE_UR
 const MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 // Per account (or IP) and day. Free gets a taste; Pro is generous but still capped against abuse.
 const LIMITS = {
-  free: { food_photo: 3, food_text: 5, label: 5, watch: 3, tips: 1, plan: 1, creator: 1, template: 1 },
-  pro: { food_photo: 25, food_text: 40, label: 20, watch: 20, tips: 5, plan: 5, creator: 1, template: 1 },
-  ultimate: { food_photo: 40, food_text: 60, label: 30, watch: 30, tips: 10, plan: 10, creator: 15, template: 10 },
+  free: { food_photo: 3, food_text: 5, label: 5, watch: 3, tips: 1, plan: 1, creator: 1, template: 1, fridge: 2 },
+  pro: { food_photo: 25, food_text: 40, label: 20, watch: 20, tips: 5, plan: 5, creator: 1, template: 1, fridge: 15 },
+  ultimate: { food_photo: 40, food_text: 60, label: 30, watch: 30, tips: 10, plan: 10, creator: 15, template: 10, fridge: 25 },
 };
 const LANG = { de: 'German', en: 'English', tr: 'Turkish' };
 
@@ -67,6 +67,17 @@ If no nutrition table can be read, answer {"name":""}.` },
 Answer only with JSON: {"type":"…","name":"…","min":0,"km":0,"kcal":0,"total":false,"hr":0,"date":"","start":"","confidence":"high|medium|low"}
 Never guess numbers that are not shown, use 0. If no workout can be read, answer {"type":""}.` },
   ];
+  // A photo of the fridge or pantry: 3 meals that can be cooked from what is in it, sized to how hungry the person is.
+  if (task === 'fridge') {
+    const kcal = Math.min(1500, Math.max(200, Math.round(Number(b.kcal) || 600)));
+    const goal = { lose: 'losing fat', muscle: 'building muscle', fit: 'staying fit' }[b.goal] || 'eating well';
+    return [
+      { type: 'image', source: imageSource(b.image) },
+      { type: 'text', text: `This photo shows the inside of a fridge, a pantry or food on a counter. List the foods you can clearly see, then suggest 3 different meals that can be cooked mainly from them. The person's goal is ${goal}; each meal should have about ${kcal} kcal for one serving (stay within 15 %) and as much protein as the foods allow. Only use what is visible plus basics everyone has (salt, pepper, spices, oil, water); put anything else in "extra" and keep it to at most 2 items. Simple home cooking, max 30 minutes, at most 6 short steps. Count cooking oil in the calories. Write everything in ${lang}.
+Answer only with JSON: {"seen":["…"],"recipes":[{"name":"short name","mins":0,"kcal":0,"protein":0,"carbs":0,"fat":0,"uses":[{"name":"…","g":0}],"extra":["…"],"steps":["…"]}]}
+If you cannot see any food, answer {"seen":[],"recipes":[]}.` },
+    ];
+  }
   if (task === 'food_text') return `Estimate the nutrition of this meal: "${String(b.text || '').slice(0, 500)}". Write name, item names and hint in ${lang}.\n${FOOD_FORMAT}`;
   if (task === 'tips') return `You are an experienced coach and lifelong athlete who has trained hundreds of people in the gym, at home and on the road. Review this person's last week and give 3 concrete tips for next week, the way a good personal coach talks to their athlete: direct, warm, specific, from experience. Never mention AI or that you are a model.
 Rules: informal "you" (in Turkish "sen", in German "du"), written in ${lang}. Each tip has a title (max 6 words) and a text (1 to 2 sentences) with concrete numbers from the data (e.g. add 2.5 kg, the next exercise step, protein in grams). If every set of an exercise reached the top of its rep range, progress it. No medical advice.
@@ -142,7 +153,7 @@ async function handle(req, context) {
   try { b = await req.json(); } catch { return json(400, { error: 'bad_json' }); }
   const task = b?.task;
   if (!(task in LIMITS.free)) return json(400, { error: 'task' });
-  if ((task === 'food_photo' || task === 'label' || task === 'watch') && String(b.image || '').length > 2_500_000) return json(413, { error: 'too_large' });
+  if ((task === 'food_photo' || task === 'label' || task === 'watch' || task === 'fridge') && String(b.image || '').length > 2_500_000) return json(413, { error: 'too_large' });
   if (task === 'template' && JSON.stringify(b.frames || []).length > 4_500_000) return json(413, { error: 'too_large' });
   const content = prompt(task, b);
   if (!content) return json(400, { error: 'task' });
@@ -157,7 +168,7 @@ async function handle(req, context) {
     res = await fetch(API(), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': KEY(), 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: task === 'plan' ? 4000 : task === 'creator' || task === 'template' ? 2000 : 1200, messages: [{ role: 'user', content }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: task === 'plan' ? 4000 : task === 'creator' || task === 'template' || task === 'fridge' ? 2000 : 1200, messages: [{ role: 'user', content }] }),
     });
   } catch {
     return json(503, { error: 'unavailable' });
