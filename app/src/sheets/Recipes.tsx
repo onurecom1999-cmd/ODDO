@@ -5,6 +5,8 @@ import { dayKey, dayStatus } from '../logic/day';
 import { HIGH_PROTEIN, ingName, Recipe, RECIPES } from '../logic/recipes';
 import { dayLog, useApp } from '../state';
 import { colors, fonts } from '../theme';
+import { Icon } from '../ui/icons';
+import { FridgeSheet } from './Fridge';
 import { Bold, Button, Card, Chip, Chips, Eyebrow, Field, LinkButton, Muted, Row, Sheet, Small, Stack, useToast } from '../ui/kit';
 
 type Filter = 'all' | 'b' | 'm' | 'x' | 's' | 'protein' | 'light' | 'quick' | 'fits';
@@ -13,7 +15,7 @@ const PAGE = 20;
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
 
 // 100 own ODDO recipes: pick one for ideas, cook it, log it with one tap.
-export function RecipesSheet({ onClose }: { onClose: () => void }) {
+export function RecipesSheet({ onClose, onPro }: { onClose: () => void; onPro?: () => void }) {
   const { S, update } = useApp();
   const toast = useToast();
   const lang = getLang();
@@ -21,6 +23,7 @@ export function RecipesSheet({ onClose }: { onClose: () => void }) {
   const [f, setF] = useState<Filter>('all');
   const [n, setN] = useState(PAGE);
   const [open, setOpen] = useState<Recipe | null>(null);
+  const [fridge, setFridge] = useState(false);
   const left = S.plan ? (() => { const st = dayStatus(S, dayKey()); return st.allowed - st.t.kcal; })() : null;
 
   const list = useMemo(() => {
@@ -44,6 +47,8 @@ export function RecipesSheet({ onClose }: { onClose: () => void }) {
     onClose();
     toast(after == null ? t('rec.added') : after >= 0 ? t('food.addedLeft', { n: fmt(after) }) : t('food.addedOver', { n: fmt(-after) }));
   };
+
+  if (fridge) return <FridgeSheet onClose={onClose} onBack={() => setFridge(false)} onPro={onPro} />;
 
   if (open) {
     const r = open;
@@ -89,6 +94,20 @@ export function RecipesSheet({ onClose }: { onClose: () => void }) {
     <Sheet visible title={t('rec.title')} onClose={onClose}>
       <Stack gap={14}>
         <Muted>{t('rec.intro')}</Muted>
+        <Pressable accessibilityRole="button" testID="rec-fridge" onPress={() => setFridge(true)}>
+          {({ pressed }) => (
+            <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 14, opacity: pressed ? 0.7 : 1, borderColor: colors.accent }}>
+              <View style={{ width: 48, height: 48, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent }}>
+                <Icon name="food" size={26} color={colors.ink} />
+              </View>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Bold style={{ fontSize: 17 }}>{t('fridge.title')}</Bold>
+                <Small>{t('fridge.sub')}</Small>
+              </View>
+              <Text style={{ color: colors.dim, fontSize: 24 }}>›</Text>
+            </Card>
+          )}
+        </Pressable>
         <Field placeholder={t('rec.search')} value={q} onChangeText={x => { setQ(x); setN(PAGE); }} testID="rec-search" />
         <Chips>
           {FILTERS.filter(x => x !== 'fits' || left != null).map(x => (

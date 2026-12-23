@@ -37,6 +37,8 @@ import { ForecastSheet } from './src/sheets/Forecast';
 import { CreatorSheet } from './src/sheets/Creator';
 import { AccountSheet } from './src/sheets/Account';
 import { SignupGate } from './src/screens/SignupGate';
+import { finishOAuth, savedLocally } from './src/account';
+import { restore } from './src/cloud';
 import { ProSheet } from './src/sheets/Pro';
 import { WeightSheet } from './src/sheets/Weight';
 import { LevelSheet, LevelUpSheet } from './src/sheets/Level';
@@ -102,11 +104,26 @@ function Root() {
   const [login, setLogin] = useState(false);
   const [ownPlan, setOwnPlan] = useState(false);
   const ready = S.profile && S.plan && S.onboarded;
+  const restored = (s: AppState) => { setLang(s.lang ?? detectLang()); replace({ ...emptyState, ...s }); };
+  // Signed in once (Google, Apple or email code) means signed in for good: on the start screen, finish a Google/Apple
+  // return that began in "I already have an account", and bring back the account's data when this browser lost it.
+  useEffect(() => {
+    if (ready || S.example || studioDemoMode()) return;
+    let live = true;
+    finishOAuth().then(async r => {
+      if (!live) return;
+      if (r?.kind === 'restored') { if (r.state) restored(r.state); return; }
+      if (await savedLocally()) { const s = await restore(); if (live && s?.profile) restored(s); }
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A gym owner's preview (/app/?demo=studio) with sample data, whatever this device has stored.
   if (studioDemoMode() === 'studio') return <StudioDemo />;
-  const restored = (s: AppState) => { setLang(s.lang ?? detectLang()); replace({ ...emptyState, ...s }); };
+  // Back from the sign-up screen to the start screen. Only offered while nothing is logged yet, so nothing can get lost.
+  const fresh = !Object.keys(S.log || {}).length;
+  const back = fresh ? () => { setOwnPlan(false); replace({ ...emptyState, lang: S.lang }); } : undefined;
   if (!ready && S.biz && !ownPlan) return (
-    <SignupGate onRestored={restored}>
+    <SignupGate onRestored={restored} onBack={back}>
       <View style={{ flex: 1 }}>
         <BizHome onOwnPlan={() => setOwnPlan(true)} />
         <ToastHost />
@@ -121,7 +138,7 @@ function Root() {
     </View>
   );
   // The example plan needs no account; everything real does (Onur, 2026-12-09).
-  return S.example ? <Main /> : <SignupGate onRestored={restored}><Main /></SignupGate>;
+  return S.example ? <Main /> : <SignupGate onRestored={restored} onBack={back}><Main /></SignupGate>;
 }
 
 function Main() {
@@ -230,7 +247,7 @@ function Main() {
       {sheet === 'earn' ? <EarnSheet onClose={close} /> : null}
       {sheet === 'idea' ? <IdeaSheet onClose={close} /> : null}
       {sheet === 'fast' ? <FastSheet onClose={close} /> : null}
-      {sheet === 'recipes' ? <RecipesSheet onClose={close} /> : null}
+      {sheet === 'recipes' ? <RecipesSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
       {sheet === 'tour' ? <TourSheet remindOnly onClose={() => { close(); update(d => { d.tour = TOUR; }); }}
         onBusiness={() => { update(d => { d.tour = TOUR; }); setSheet('business'); }}

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { InAppWarn } from '../ui/InAppWarn';
 import { Pressable, Text, View } from 'react-native';
-import { t, Key, LANGS, Lang, getLang, setLang } from '../i18n';
+import { fmt, t, Key, LANGS, Lang, getLang, setLang } from '../i18n';
 import { rulePlan } from '../logic/build';
 import type { Goal, Profile, Style } from '../logic/plan';
 import { defaultRoutines, ROUTINES } from '../logic/routines';
 import { useApp } from '../state';
 import { RoleCards } from '../ui/RoleCards';
+import { Icon, IconName } from '../ui/icons';
 import { setStartCode } from '../sheets/Studio';
 import { startTrial } from '../pro';
 import { colors, fonts } from '../theme';
@@ -34,6 +35,7 @@ export function Onboarding({ onExample, onLogin, start }: { onExample: () => voi
   const [style, setStyle] = useState<Style>();
   const [name, setName] = useState('');
   const [, force] = useState(0);
+  const [more, setMore] = useState(false);
 
   // Someone who stopped halfway through the old, longer intake already has a plan: let them in.
   useEffect(() => { if (S.profile && S.plan && !S.onboarded) update(d => { d.onboarded = true; }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -54,26 +56,46 @@ export function Onboarding({ onExample, onLogin, start }: { onExample: () => voi
   };
 
   if (phase === 'intro') {
+    const toQuick = () => { update(d => { d.asked = true; }); setPhase('quick'); };
     return (
       <Screen>
         <Row style={{ justifyContent: 'space-between', paddingVertical: 10 }}>
           <Logo />
           <Row style={{ gap: 6 }}>{LANGS.map(l => <LangPill key={l} l={l} onPick={() => force(n => n + 1)} />)}</Row>
         </Row>
-        <Stack gap={18} style={{ paddingTop: 28 }}>
+        <Stack gap={20} style={{ paddingTop: 18 }}>
           <InAppWarn />
-          <Text style={{ fontFamily: fonts.display, fontSize: 72, lineHeight: 70, color: colors.text, textTransform: 'uppercase' }}>
-            {t('intro.h1a')}{'\n'}<Text style={{ color: colors.dim, fontSize: 40 }}>{t('intro.h1b')}{'\n'}</Text><Text style={{ color: colors.accent }}>{t('intro.h1c')}</Text>
+          <Text style={{ fontFamily: fonts.display, fontSize: 64, lineHeight: 64, color: colors.text, textTransform: 'uppercase' }}>
+            {t('intro.h1a')} <Text style={{ color: colors.dim }}>{t('intro.h1b')}</Text>{'\n'}<Text style={{ color: colors.accent }}>{t('intro.h1c')}</Text>
           </Text>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 22, lineHeight: 28, color: colors.text }}>{t('intro.punch')}</Text>
-          <Muted style={{ fontSize: 14 }}>{t('intro.lead')}</Muted>
-          <Eyebrow style={{ marginTop: 10 }}>{t('start.ask')}</Eyebrow>
-          <RoleCards codeHint={t('start.codeHow')}
-            onPick={k => { if (k === 'me') { update(d => { d.asked = true; }); setPhase('quick'); } else update(d => { d.biz = k; }); }}
-            onCode={c => { setStartCode(c); update(d => { d.asked = true; }); setPhase('quick'); }} />
-          <Button variant="ghost" label={t('example.cta')} onPress={onExample} />
-          <LinkButton label={t('acc.have')} onPress={onLogin} style={{ textAlign: 'center' }} />
-          <Small style={{ textAlign: 'center' }}>{t('intro.duration')}</Small>
+          <Text style={{ fontFamily: fonts.bold, fontSize: 20, lineHeight: 26, color: colors.text }}>{t('intro.punch')}</Text>
+          <DayPreview />
+          <Stack gap={10}>
+            {(['food', 'train', 'flame'] as IconName[]).map((ic, i) => (
+              <Row key={ic} style={{ gap: 12 }}>
+                <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+                  <Icon name={ic} size={19} color={colors.accent} />
+                </View>
+                <Text style={{ flex: 1, color: colors.text, fontFamily: fonts.medium, fontSize: 15 }}>{t(`intro.f${i + 1}` as Key)}</Text>
+              </Row>
+            ))}
+          </Stack>
+          <Stack gap={8} style={{ marginTop: 4 }}>
+            <Button label={t('intro.go')} onPress={toQuick} />
+            <Small style={{ textAlign: 'center' }}>{t('intro.free')}</Small>
+          </Stack>
+          <Row style={{ justifyContent: 'center', gap: 18, flexWrap: 'wrap' }}>
+            <LinkButton label={t('acc.have')} onPress={onLogin} />
+            <LinkButton label={t('example.cta')} onPress={onExample} />
+          </Row>
+          <Pressable accessibilityRole="button" onPress={() => setMore(m => !m)} style={{ borderTopWidth: 1, borderColor: colors.line, paddingTop: 16, alignItems: 'center' }}>
+            <Text style={{ color: colors.muted, fontFamily: fonts.semibold, fontSize: 14 }}>{t('intro.more')} {more ? '⌃' : '⌄'}</Text>
+          </Pressable>
+          {more ? (
+            <RoleCards codeHint={t('start.codeHow')} only={['code', 'coach', 'studio']}
+              onPick={k => { if (k === 'me') toQuick(); else update(d => { d.biz = k; }); }}
+              onCode={c => { setStartCode(c); toQuick(); }} />
+          ) : null}
         </Stack>
       </Screen>
     );
@@ -106,5 +128,37 @@ function LangPill({ l, onPick }: { l: Lang; onPick: () => void }) {
     <Pressable onPress={() => { setLang(l); onPick(); }} style={{ borderWidth: 1, borderColor: on ? colors.accent : colors.line, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 }}>
       <Text style={{ color: on ? colors.accent : colors.muted, fontFamily: fonts.heavy, fontSize: 12 }}>{l.toUpperCase()}</Text>
     </Pressable>
+  );
+}
+
+// A small, static picture of what a day in ODDO looks like, so the start screen shows the app instead of only describing it.
+function DayPreview() {
+  const done = 2, all = 3;
+  return (
+    <View style={{ backgroundColor: colors.surface, borderRadius: 24, borderWidth: 1, borderColor: colors.line, padding: 18, gap: 14 }}>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Text style={{ color: colors.accent, fontFamily: fonts.heavy, fontSize: 12, letterSpacing: 1.5 }}>{t('intro.pv.day')}</Text>
+        <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 13 }}>🔥 12</Text>
+      </Row>
+      <Row style={{ gap: 16, alignItems: 'center' }}>
+        <View style={{ width: 74, height: 74, borderRadius: 37, borderWidth: 7, borderColor: colors.accent, borderLeftColor: colors.surface2, borderBottomColor: colors.surface2, alignItems: 'center', justifyContent: 'center', transform: [{ rotate: '45deg' }] }}>
+          <Text style={{ color: colors.text, fontFamily: fonts.display, fontSize: 22, transform: [{ rotate: '-45deg' }] }}>{done}/{all}</Text>
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={{ color: colors.text, fontFamily: fonts.display, fontSize: 30 }}>{fmt(1240)}</Text>
+          <Small>{t('intro.pv.left')}</Small>
+        </View>
+      </Row>
+      <Stack gap={8}>
+        {(['intro.pv.a', 'intro.pv.b', 'intro.pv.c'] as Key[]).map((k, i) => (
+          <Row key={k} style={{ gap: 10, backgroundColor: colors.surface2, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 12 }}>
+            <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: i < 2 ? colors.accent : 'transparent', borderWidth: i < 2 ? 0 : 2, borderColor: colors.dim, alignItems: 'center', justifyContent: 'center' }}>
+              {i < 2 ? <Text style={{ color: colors.ink, fontFamily: fonts.heavy, fontSize: 12 }}>✓</Text> : null}
+            </View>
+            <Text style={{ flex: 1, color: i < 2 ? colors.muted : colors.text, fontFamily: fonts.medium, fontSize: 14, textDecorationLine: i < 2 ? 'line-through' : 'none' }}>{t(k)}</Text>
+          </Row>
+        ))}
+      </Stack>
+    </View>
   );
 }
