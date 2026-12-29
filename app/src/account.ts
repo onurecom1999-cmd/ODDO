@@ -94,12 +94,21 @@ export type OAuthResult = { kind: 'linked' } | { kind: 'restored'; state: AppSta
 
 // The anonymous account from the quick start gets the Google/Apple identity attached (data stays).
 // If that identity already belongs to an ODDO account, we sign in there instead and restore its data.
-export async function signInWith(p: Provider): Promise<OAuthResult> {
+// step 'login' ("I already have an account") goes straight to signing in: no attempt to attach the identity
+// to a fresh anonymous account first, which made Google ask for the account twice.
+export async function signInWith(p: Provider, step: 'link' | 'login' = 'link'): Promise<OAuthResult> {
   if (!supabase) throw new Error('offline');
-  if (Platform.OS === 'web') return webOAuth(p, 'link');
-  if (p === 'apple' && Platform.OS === 'ios') return appleNative();
-  return nativeOAuth(p);
+  if (Platform.OS === 'web') return webOAuth(p, step);
+  if (p === 'apple' && Platform.OS === 'ios') return appleNative(step);
+  return nativeOAuth(p, step);
 }
+
+// iPhone home-screen web app: Google's page opens in a separate browser sheet whose storage the app cannot see,
+// so the login lands there and the app keeps asking. The button is hidden there; the email code works.
+export const oauthWorksHere = () => {
+  if (Platform.OS !== 'web') return true;
+  try { return !(navigator as Navigator & { standalone?: boolean }).standalone; } catch { return true; }
+};
 
 // Web: full-page redirect to Google/Apple and back to /app/; finishOAuth() completes it after reload.
 async function webOAuth(p: Provider, step: 'link' | 'login'): Promise<OAuthResult> {
@@ -168,7 +177,7 @@ async function nativeOAuth(p: Provider, step: 'link' | 'login' = 'link'): Promis
 }
 
 // iPhone: Apple's own sheet (Face ID), then the identity token goes to Supabase.
-async function appleNative(): Promise<OAuthResult> {
+async function appleNative(step: 'link' | 'login' = 'link'): Promise<OAuthResult> {
   const Apple = await import('expo-apple-authentication');
   let cred;
   try {
@@ -179,7 +188,7 @@ async function appleNative(): Promise<OAuthResult> {
   }
   if (!cred.identityToken) throw new Error('apple token missing');
   const token = { provider: 'apple' as const, token: cred.identityToken };
-  if (await userId()) {
+  if (step === 'link' && (await userId())) {
     const { error } = await supabase!.auth.linkIdentity(token);
     if (!error) { resetSession(); return { kind: 'linked' }; }
     if (!taken(error.message)) throw error;

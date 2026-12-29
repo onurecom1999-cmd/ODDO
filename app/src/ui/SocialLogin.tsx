@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { OAuthResult, Provider, providers, signInWith } from '../account';
+import { OAuthResult, oauthWorksHere, Provider, providers, signInWith } from '../account';
 import { t } from '../i18n';
 import { colors, fonts } from '../theme';
 import { useToast } from './kit';
@@ -21,14 +21,14 @@ const AppleLogo = () => (
 );
 
 // "Weiter mit Apple / Google" above the email form. Renders nothing until a provider is switched on.
-export function SocialLogin({ onDone }: { onDone: (r: OAuthResult) => void }) {
+export function SocialLogin({ onDone, login }: { onDone: (r: OAuthResult) => void; login?: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState<Provider | null>(null);
-  const list = providers();
+  const list = oauthWorksHere() ? providers() : [];
   if (!list.length) return null;
   const go = async (p: Provider) => {
     setBusy(p);
-    try { const r = await signInWith(p); if (r.kind !== 'redirect') onDone(r); }
+    try { const r = await signInWith(p, login ? 'login' : 'link'); if (r.kind !== 'redirect') onDone(r); }
     catch (e) { toast(/offline|fetch|network/i.test(String((e as Error)?.message)) ? t('com.offline') : t('com.err.failed')); }
     setBusy(null);
   };

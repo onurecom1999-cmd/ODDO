@@ -8,6 +8,7 @@ import { Button, Field, Muted, Row, Screen, Small, Stack, ToastHost, useToast } 
 import { InAppWarn } from '../ui/InAppWarn';
 import { SocialLogin } from '../ui/SocialLogin';
 import { Logo } from './Onboarding';
+import { resetSession, restore } from '../cloud';
 
 // Onur's rule (2026-12-09): nobody uses ODDO without an account, so no entry can get lost with a browser or phone.
 // The anonymous account from the quick start gets an email + code before the first entry. If the email already
@@ -29,6 +30,24 @@ export function SignupGate({ children, onRestored, onBack }: { children: ReactNo
       .catch(() => { if (live) setState('ok'); }));
     return () => { live = false; clearTimeout(slow); };
   }, []);
+  // Signed in somewhere else meanwhile (a Google login that finished in another tab or browser sheet):
+  // when the app comes back to the front, let the person in instead of asking again.
+  useEffect(() => {
+    if (state !== 'ask' || typeof document === 'undefined' || !document.addEventListener) return;
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      savedLocally().then(async ok => {
+        if (!ok) return;
+        resetSession();
+        const s = await restore().catch(() => null);
+        if (s?.profile) onRestored(s);
+        setState('ok');
+      }).catch(() => {});
+    };
+    document.addEventListener('visibilitychange', check);
+    window.addEventListener('focus', check);
+    return () => { document.removeEventListener('visibilitychange', check); window.removeEventListener('focus', check); };
+  }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function social(r: OAuthResult) {
     if (r.kind === 'restored') { if (r.state) onRestored(r.state); toast(t('acc.welcomeBack')); setState('ok'); }
