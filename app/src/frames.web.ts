@@ -6,8 +6,12 @@ export function pickVideo(): Promise<PickedVideo | null> {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'video/*';
+    // iPhone Safari does not report the choice from an input that is not in the page.
+    input.style.cssText = 'position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(input);
     input.onchange = () => {
       const f = input.files?.[0];
+      input.remove();
       if (!f) return resolve(null);
       const uri = URL.createObjectURL(f);
       const v = document.createElement('video');
@@ -16,7 +20,7 @@ export function pickVideo(): Promise<PickedVideo | null> {
       v.onerror = () => resolve(null);
       v.src = uri;
     };
-    input.oncancel = () => resolve(null);
+    input.oncancel = () => { input.remove(); resolve(null); };
     input.click();
   });
 }
