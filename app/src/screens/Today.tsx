@@ -192,6 +192,22 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
       ) : null}
 
       {dayNumber(S, key) <= 7 && !S.example ? <StartWeek all={score.all} /> : null}
+      {(
+        <Pressable accessibilityRole="button" testID="today-reel" onPress={() => onOpen(st.training ? 'reel:workout' : 'tab:reels')}>
+          <Card style={{ gap: 10, borderColor: colors.accent }}>
+            <Row style={{ gap: 12 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 14, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="reels" size={24} color={colors.ink} />
+              </View>
+              <View style={{ flex: 1, gap: 2 }}>
+                <Text style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 25, color: colors.text, textTransform: 'uppercase' }}>{t('today.reel.title')}</Text>
+                <Small>{t('today.reel.sub')}</Small>
+              </View>
+            </Row>
+            <Text style={{ fontFamily: fonts.heavy, fontSize: 15, color: colors.accent }}>{t('today.reel.cta')} →</Text>
+          </Card>
+        </Pressable>
+      )}
       <CoachBanner onChat={() => onOpen('coachchat')} />
       {S.example ? null : <TrialCard onPro={() => onOpen('pro')} />}
       <SaveNudge onSave={() => onOpen('account')} />
