@@ -167,7 +167,7 @@ ${alt}
 </head>
 <body>
   <nav><div class="wrap">
-    <a href="${ui.home}" class="logo">ODDO</a>
+    <a href="${ui.home}" class="logo"><img src="/logo.svg" alt="ODDO" style="height:22px;width:auto;display:block"></a>
     <div class="lang" role="group" aria-label="Language">${LANGS.map(l => `<a href="${topic[l].path}" hreflang="${l}"${l === lang ? ' aria-current="page"' : ''}>${l.toUpperCase()}</a>`).join('')}</div>
   </div></nav>
   <header><div class="wrap">

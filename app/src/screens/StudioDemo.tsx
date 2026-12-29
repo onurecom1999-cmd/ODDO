@@ -10,6 +10,7 @@ import { colors, fonts } from '../theme';
 import { QR } from '../ui/QR';
 import { Scanner } from '../ui/Scanner';
 import { Card, ToastHost, useToast } from '../ui/kit';
+import { Wordmark } from '../ui/Brand';
 
 // What a gym owner is shown: the member's app, the screen at the turnstile and the studio's own view, all with sample data.
 const TX = {
@@ -179,7 +180,7 @@ export function StudioDemo() {
 function CoBrand() {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 14, paddingVertical: 6 }}>
-      <Text style={{ fontFamily: fonts.display, fontSize: 30, letterSpacing: 1.5, color: colors.text }}>ODD<Text style={{ color: colors.accent }}>O</Text></Text>
+      <Wordmark height={30} />
       <Text style={{ fontFamily: fonts.heavy, fontSize: 18, color: colors.dim }}>×</Text>
       <View>
         <Text style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 32, letterSpacing: 1.5, color: colors.text }}>SPORIUM</Text>

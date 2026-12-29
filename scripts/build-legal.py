@@ -48,7 +48,7 @@ h2{{font-size:18px;margin:28px 0 6px}}p,li{{color:#d6d6d3}}a{{color:var(--accent
 section{{border-top:1px solid var(--border);padding-top:8px}}section:first-of-type{{border-top:0}}
 footer{{color:var(--muted);font-size:13px;margin-top:48px}}
 </style></head><body><main>
-<header><a class="logo" href="/">ODD<span>O</span></a>{nav}</header>
+<header><a class="logo" href="/"><img src="/logo.svg" alt="ODDO" style="height:22px;width:auto;display:block"></a>{nav}</header>
 {body}
 <footer><a href="datenschutz.html">Datenschutz · Privacy · Gizlilik</a> · <a href="agb.html">AGB · Terms · Koşullar</a> · <a href="impressum.html">Impressum</a></footer>
 </main></body></html>

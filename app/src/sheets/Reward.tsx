@@ -13,6 +13,7 @@ import { cardImage } from './cardImage';
 import { CommunityError, post } from '../community';
 import { inviteText, useInvite } from './Earn';
 import { SITE_HOST } from '../site';
+import { Wordmark } from '../ui/Brand';
 
 const upper = (s: string) => s.toLocaleUpperCase(LOCALE[getLang()]);
 
@@ -30,7 +31,7 @@ function Card({ c, photo, width, code }: { c: DayCard; photo: string; width: num
         <Rect width="100%" height="100%" fill={photo ? 'url(#fade)' : 'url(#glow)'} />
       </Svg>
       <Row style={{ position: 'absolute', top: px(80), left: px(80), right: px(80), justifyContent: 'space-between' }}>
-        <Text style={{ fontFamily: fonts.display, fontSize: px(80), color: colors.text }}>ODD<Text style={{ color: colors.accent }}>O</Text></Text>
+        <Wordmark height={px(78)} />
         <Text style={{ fontFamily: fonts.display, fontSize: px(64), color: colors.text }}>{c.day}</Text>
       </Row>
       <View style={{ position: 'absolute', left: px(80), right: px(80), top: px(photo ? 605 : 505) }}>
@@ -49,7 +50,7 @@ function Card({ c, photo, width, code }: { c: DayCard; photo: string; width: num
       </Row>
       {/* The ODDO band: whoever sees the card knows the app and where to get it. */}
       <Row style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: px(160), backgroundColor: colors.accent, paddingHorizontal: px(80), justifyContent: 'space-between' }}>
-        <Text style={{ fontFamily: fonts.display, fontSize: px(96), lineHeight: px(120), color: colors.ink }}>ODDO</Text>
+        <Wordmark height={px(80)} tone="ink" />
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={{ fontFamily: fonts.heavy, fontSize: px(30), color: colors.ink }}>{upper(t('reward.band'))}</Text>
           <Text style={{ fontFamily: fonts.bold, fontSize: px(36), color: colors.ink }}>{SITE_HOST}</Text>
