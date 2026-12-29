@@ -15,6 +15,8 @@ import { Community } from './src/screens/Community';
 import { Me } from './src/screens/Me';
 import { Calendar } from './src/screens/Calendar';
 import { Today } from './src/screens/Today';
+import { Reels } from './src/screens/Reels';
+import { ReelSheet } from './src/sheets/Reel';
 import { LiveRecord } from './src/sheets/LiveRecord';
 import { Icon } from './src/ui/icons';
 import { CrashGuard } from './src/ui/Crash';
@@ -51,8 +53,8 @@ import { loadState, StateProvider, useApp } from './src/state';
 import { colors, fonts } from './src/theme';
 import { Row, Screen, Sheet, ToastHost, ToastProvider, useToast } from './src/ui/kit';
 
-type Tab = 'today' | 'move' | 'community' | 'me';
-const TABS: Tab[] = ['today', 'move', 'community', 'me'];
+type Tab = 'today' | 'move' | 'reels' | 'community' | 'me';
+const TABS: Tab[] = ['today', 'move', 'reels', 'community', 'me'];
 // Raise to show the tour again to everyone after it changes.
 const TOUR = 2;
 // Streaks of perfect days at which the day card offers itself for sharing.
@@ -149,7 +151,7 @@ function Main() {
   const [sheet, setSheet] = useState<string | null>(null);
   const [studioTick, setStudioTick] = useState(0);
   // 'studio-changed' is not a sheet: it tells Today to reload the studio card after joining or leaving.
-  const open = (name: string) => (name === 'studio-changed' ? setStudioTick(n => n + 1) : setSheet(name));
+  const open = (name: string) => (name === 'studio-changed' ? setStudioTick(n => n + 1) : name === 'tab:reels' ? go('reels') : setSheet(name));
   const close = () => setSheet(null);
   const coachSync = useCoachSync();
   useStudioSync(() => setStudioTick(n => n + 1));
@@ -221,14 +223,18 @@ function Main() {
             </Pressable>
           </Row>
         ) : null}
-        {tab === 'today' ? <Today onOpen={open} studioTick={studioTick} /> : tab === 'move' ? <Activity onOpen={open} /> : tab === 'community' ? <Community onOpen={open} /> : <Me onOpen={open} />}
+        {tab === 'today' ? <Today onOpen={open} studioTick={studioTick} /> : tab === 'move' ? <Activity onOpen={open} /> : tab === 'reels' ? <Reels onOpen={open} /> : tab === 'community' ? <Community onOpen={open} /> : <Me onOpen={open} />}
       </Screen>
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: colors.bg, borderTopWidth: 1, borderTopColor: colors.line, paddingBottom: insets.bottom }}>
         <View style={{ flexDirection: 'row', maxWidth: 480, width: '100%', alignSelf: 'center' }}>
           {TABS.map(k => (
             <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: tab === k }} onPress={() => go(k)} style={{ flex: 1, alignItems: 'center', paddingTop: 10, paddingBottom: 10, gap: 4 }}>
-              <Icon name={k} size={24} color={tab === k ? colors.accent : colors.dim} />
-              <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 12, color: tab === k ? colors.text : colors.dim }}>{t(`tab.${k}` as Key)}</Text>
+              {k === 'reels' ? (
+                <View style={{ backgroundColor: tab === k ? colors.accent : colors.surface2, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 2, borderWidth: 1, borderColor: colors.accent }}>
+                  <Icon name="reels" size={22} color={tab === k ? colors.ink : colors.accent} />
+                </View>
+              ) : <Icon name={k} size={24} color={tab === k ? colors.accent : colors.dim} />}
+              <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 12, color: tab === k || k === 'reels' ? colors.text : colors.dim }}>{t(`tab.${k}` as Key)}</Text>
             </Pressable>
           ))}
         </View>
@@ -258,6 +264,7 @@ function Main() {
       {sheet === 'weekly' ? <RewardSheet week onClose={close} /> : null}
       {sheet === 'cal' ? <Sheet visible title={t('tab.cal')} onClose={close}><Calendar /></Sheet> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
+      {sheet?.startsWith('reel:') ? <ReelSheet id={sheet.slice(5)} onClose={close} /> : null}
       {sheet === 'creator' ? <CreatorSheet onClose={close} onPro={() => setSheet('pro')} onEarn={() => setSheet('earn')} /> : null}
       {sheet === 'account' ? <AccountSheet mode="save" onClose={close} /> : null}
       {sheet === 'food' ? <FoodPick onClose={close} onPick={m => setSheet(`food:${m}`)} onRecipes={() => setSheet('recipes')} /> : null}

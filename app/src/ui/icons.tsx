@@ -1,7 +1,7 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { colors } from '../theme';
 
-export type IconName = 'today' | 'move' | 'community' | 'me' | 'food' | 'train' | 'run' | 'video' | 'settings' | 'studio' | 'coach' | 'code' | 'bell' | 'globe' | 'star' | 'shield' | 'calendar' | 'flame' | 'list' | 'briefcase' | 'gift' | 'search' | 'clock' | 'watch';
+export type IconName = 'today' | 'move' | 'reels' | 'community' | 'me' | 'food' | 'train' | 'run' | 'video' | 'settings' | 'studio' | 'coach' | 'code' | 'bell' | 'globe' | 'star' | 'shield' | 'calendar' | 'flame' | 'list' | 'briefcase' | 'gift' | 'search' | 'clock' | 'watch';
 
 // Simple line icons drawn in the app's own style, so no icon font is needed.
 export function Icon({ name, size = 24, color = colors.text, width = 2 }: { name: IconName; size?: number; color?: string; width?: number }) {
@@ -9,6 +9,7 @@ export function Icon({ name, size = 24, color = colors.text, width = 2 }: { name
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {name === 'today' ? <><Circle cx={12} cy={12} r={4} {...p} /><Path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" {...p} /></> : null}
+      {name === 'reels' ? <><Rect x={4} y={3} width={16} height={18} rx={4} {...p} /><Path d="M10 9v6l5-3z" {...p} /></> : null}
       {name === 'move' ? <Path d="M2 12h4l3-8 4 16 3-8h6" {...p} /> : null}
       {name === 'community' ? <><Circle cx={9} cy={8} r={3.2} {...p} /><Path d="M2.5 20c.6-3.6 3.2-5.6 6.5-5.6s5.9 2 6.5 5.6" {...p} /><Circle cx={17} cy={9} r={2.6} {...p} /><Path d="M17.5 14.4c2.3.3 3.7 2 4 4.6" {...p} /></> : null}
       {name === 'me' ? <><Circle cx={12} cy={8} r={4} {...p} /><Path d="M4 21c.8-4.2 4-6.6 8-6.6s7.2 2.4 8 6.6" {...p} /></> : null}

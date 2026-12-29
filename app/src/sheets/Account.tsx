@@ -50,7 +50,7 @@ export function AccountSheet({ mode, onClose, onRestored }: { mode: 'save' | 'lo
           ) : (
             <>
               <Muted>{mode === 'save' ? t('acc.lead') : t('acc.loginLead')}</Muted>
-              {sent ? null : <SocialLogin onDone={r => {
+              {sent ? null : <SocialLogin login={mode === 'login'} onDone={r => {
                 if (r.kind === 'restored') { if (r.state) onRestored?.(r.state); onClose(); toast(t('acc.welcomeBack')); }
                 else if (r.kind === 'linked') { account().then(setInfo); toast(t('acc.saved')); if (mode === 'login') onClose(); }
               }} />}

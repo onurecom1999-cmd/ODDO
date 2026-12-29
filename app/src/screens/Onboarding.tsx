@@ -71,12 +71,12 @@ export function Onboarding({ onExample, onLogin, start }: { onExample: () => voi
           <Text style={{ fontFamily: fonts.bold, fontSize: 20, lineHeight: 26, color: colors.text }}>{t('intro.punch')}</Text>
           <DayPreview />
           <Stack gap={10}>
-            {(['food', 'train', 'flame'] as IconName[]).map((ic, i) => (
+            {(['food', 'train', 'flame', 'reels'] as IconName[]).map((ic, i) => (
               <Row key={ic} style={{ gap: 12 }}>
                 <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
                   <Icon name={ic} size={19} color={colors.accent} />
                 </View>
-                <Text style={{ flex: 1, color: colors.text, fontFamily: fonts.medium, fontSize: 15 }}>{t(`intro.f${i + 1}` as Key)}</Text>
+                <Text style={{ flex: 1, color: i === 3 ? colors.accent : colors.text, fontFamily: i === 3 ? fonts.bold : fonts.medium, fontSize: 15 }}>{t(`intro.f${i + 1}` as Key)}</Text>
               </Row>
             ))}
           </Stack>
