@@ -12,6 +12,7 @@ import { setStartCode } from '../sheets/Studio';
 import { startTrial } from '../pro';
 import { colors, fonts } from '../theme';
 import { Bold, Button, Chip, Chips, Eyebrow, Field, H2, LinkButton, Muted, Row, Screen, Small, Stack, useToast } from '../ui/kit';
+import { Wordmark } from '../ui/Brand';
 
 const GOALS: Goal[] = ['lose', 'muscle', 'fit', 'skill'];
 const STYLES: Style[] = ['gym', 'home', 'cali', 'kb'];
@@ -119,7 +120,7 @@ export function Onboarding({ onExample, onLogin, start }: { onExample: () => voi
 }
 
 export function Logo() {
-  return <Text style={{ fontFamily: fonts.display, fontSize: 24, letterSpacing: 1.5, color: colors.text }}>ODD<Text style={{ color: colors.accent }}>O</Text></Text>;
+  return <Wordmark height={24} />;
 }
 
 function LangPill({ l, onPick }: { l: Lang; onPick: () => void }) {

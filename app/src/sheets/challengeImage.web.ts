@@ -1,5 +1,6 @@
 import { colors } from '../theme';
 import type { StoryText } from './challengeImage';
+import { WORD_VB, WORD_OD, WORD_DO, WORD_BAR, BRAND_GREY_WORD } from '../ui/brandPaths';
 export type { StoryText };
 
 // A 1080×1920 story for Instagram and TikTok: "I'm in", the start date and the team code, so every share can fill a team.
@@ -12,8 +13,9 @@ export async function challengeImage(s: StoryText): Promise<Blob | null> {
   gr.addColorStop(0, 'rgba(212,255,58,0.30)'); gr.addColorStop(1, 'rgba(212,255,58,0)');
   g.fillStyle = gr; g.fillRect(0, 0, W, H);
   // Logo
-  g.font = '72px Anton_400Regular'; g.fillStyle = colors.text; g.fillText('ODD', 90, 250);
-  g.fillStyle = colors.accent; g.fillText('O', 90 + g.measureText('ODD').width, 250);
+  { const k = 72 / WORD_VB[3]; g.save(); g.translate(90 - WORD_VB[0] * k, 190 - WORD_VB[1] * k); g.scale(k, k);
+    g.fillStyle = BRAND_GREY_WORD; g.fill(new Path2D(WORD_OD)); g.fillStyle = colors.accent; g.fillRect(WORD_BAR[0], WORD_BAR[1], WORD_BAR[2], WORD_BAR[3]);
+    g.fillStyle = colors.text; g.fill(new Path2D(WORD_DO)); g.restore(); }
   // Kicker and the big line, wrapped to fit
   let size = 220; const words = s.title.toUpperCase().split(' ');
   const wrap = () => { const out: string[] = []; let cur = ''; for (const w of words) { const n = cur ? cur + ' ' + w : w; if (g.measureText(n).width > W - 180 && cur) { out.push(cur); cur = w; } else cur = n; } out.push(cur); return out; };
