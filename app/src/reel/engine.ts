@@ -5,15 +5,17 @@
 import { ArrayBufferTarget, Muxer } from 'mp4-muxer';
 import type { ReelAudio, ReelMedia, ReelSeg, ReelSpec, ReelText, Trans } from './types';
 import { Run, Word, words } from './words';
+import { Clip, openClip } from './clip';
 
 export const END_SECONDS = 2.4;
 const LIME = '#d4ff3a', INK = '#0b0b0a', WHITE = '#f4f4ef';
 export const FONT_DISPLAY = 'Anton_400Regular', FONT_HEAVY = 'Inter_800ExtraBold';
 const SR = 48000;
 
-type Pic = HTMLVideoElement | HTMLImageElement | HTMLCanvasElement;
-type Src = { el: Pic; w: number; h: number; video: boolean };
-type Sink = { add: (t: number) => Promise<void>; finish: () => Promise<{ blob: Blob; mime: string; ext: 'mp4' | 'webm' }> };
+type Pic = HTMLVideoElement | HTMLImageElement | HTMLCanvasElement | VideoFrame;
+// rot: how far the phone turned the picture when filming (90 for most portrait clips read frame by frame).
+type Src = { el: Pic; w: number; h: number; video: boolean; rot?: number };
+type Sink = { offline: boolean; add: (t: number) => Promise<void>; finish: () => Promise<{ blob: Blob; mime: string; ext: 'mp4' | 'webm' }> };
 
 const wait = (ms: number) => new Promise(r => setTimeout(r, ms));
 const clamp = (x: number, a = 0, b = 1) => Math.max(a, Math.min(b, x));
@@ -116,8 +118,10 @@ function adtsFrames(buf: ArrayBuffer) {
 
 // ---------- encoder ----------
 
-async function makeSink(canvas: HTMLCanvasElement, fps: number, music: Music | null, audio: ReelAudio | undefined, total: number, bitrate = 7_000_000): Promise<Sink> {
+async function makeSink(canvas: HTMLCanvasElement, fps: number, music: Music | null, audio: ReelAudio | undefined, total: number, bitrate?: number): Promise<Sink> {
   const W = canvas.width, H = canvas.height;
+  // About 16 Mbit/s at 1080x1920 / 30 fps: Instagram and TikTok compress again, so the file should be clean.
+  bitrate = bitrate ?? Math.round(Math.min(20_000_000, Math.max(6_000_000, W * H * fps * 0.26)));
   const G = globalThis as any;
   if (typeof G.VideoEncoder === 'function' && typeof G.VideoFrame === 'function') {
     const tries: [string, 'avc' | 'vp9'][] = [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.31.08', 'vp9']];
@@ -143,8 +147,11 @@ async function makeSink(canvas: HTMLCanvasElement, fps: number, music: Music | n
       enc.configure(cfg);
       let n = 0, last = -1;
       return {
+        offline: true,
         add: async (t: number) => {
           if (failed) throw failed;
+          // Rendering runs ahead of the encoder; let it catch up so memory stays low on phones.
+          while (enc.encodeQueueSize > 6 && !failed) await wait(3);
           const us = Math.round(t * 1e6);
           if (us <= last) return;
           last = us;
@@ -159,7 +166,9 @@ async function makeSink(canvas: HTMLCanvasElement, fps: number, music: Music | n
           if (audioMode === 'enc') {
             const pcm = musicPCM(music!, audio!, total);
             let aFail: unknown = null;
-            const aenc = new AudioEncoder({ output: (c, meta) => muxer.addAudioChunk(c, meta), error: e => { aFail = e; } });
+            // Our own AAC setup bytes: Safari hands over a whole esds box here, which made the sound track unplayable.
+            const asc = new Uint8Array([0x11, 0x90]); // AAC-LC, 48 kHz, stereo
+            const aenc = new AudioEncoder({ output: (c, meta) => muxer.addAudioChunk(c, meta?.decoderConfig ? { ...meta, decoderConfig: { ...meta.decoderConfig, description: asc } } : meta), error: e => { aFail = e; } });
             aenc.configure(acfg as AudioEncoderConfig);
             const CH = 4800;
             for (let i = 0; i < pcm[0].length; i += CH) {
@@ -211,6 +220,7 @@ async function makeSink(canvas: HTMLCanvasElement, fps: number, music: Music | n
   rec.ondataavailable = e => { if (e.data.size) parts.push(e.data); };
   rec.start(500);
   return {
+    offline: false,
     add: async () => {},
     finish: () => new Promise(ok => {
       rec.onstop = () => {
@@ -229,11 +239,13 @@ async function makeSink(canvas: HTMLCanvasElement, fps: number, music: Music | n
 // The picture fills the frame; zoom, offset (in frame widths) and rotation move it.
 function cover(ctx: CanvasRenderingContext2D, s: Src, W: number, H: number, zoom: number, dx = 0, dy = 0, rot = 0) {
   if (!s.w || !s.h) return;
-  const k = Math.max(W / s.w, H / s.h) * zoom;
+  const turned = s.rot === 90 || s.rot === 270;
+  const sw = turned ? s.h : s.w, sh = turned ? s.w : s.h;
+  const k = Math.max(W / sw, H / sh) * zoom;
   const w = s.w * k, h = s.h * k;
-  if (rot) {
+  if (rot || s.rot) {
     ctx.save();
-    ctx.translate(W / 2 + dx * W, H / 2 + dy * H); ctx.rotate(rot);
+    ctx.translate(W / 2 + dx * W, H / 2 + dy * H); ctx.rotate(rot + ((s.rot ?? 0) * Math.PI) / 180);
     ctx.drawImage(s.el, -w / 2, -h / 2, w, h);
     ctx.restore();
   } else ctx.drawImage(s.el, (W - w) / 2 + dx * W, (H - h) / 2 + dy * H, w, h);
@@ -391,7 +403,7 @@ function drawMark(ctx: CanvasRenderingContext2D, W: number, H: number, logo?: Sr
 }
 
 function drawEnd(ctx: CanvasRenderingContext2D, spec: ReelSpec, local: number) {
-  const { w: W, h: H } = spec;
+  const W = ctx.canvas.width, H = ctx.canvas.height;
   const u = W / 720;
   const e = spec.end!;
   const p = Math.min(1, local / 0.35), ease = 1 - Math.pow(1 - p, 3);
@@ -455,12 +467,14 @@ export const reelSeconds = (spec: ReelSpec) => spec.segs.reduce((a, s) => a + s.
 export async function renderReel(spec: ReelSpec, media: ReelMedia[], opts: RenderOpts = {}) {
   await ensureFonts();
   const canvas = opts.canvas ?? document.createElement('canvas');
-  canvas.width = spec.w; canvas.height = spec.h;
+  // The live preview draws smaller (cheaper); the saved reel uses the full size.
+  const scale = opts.preview ? Math.min(1, 720 / spec.w) : 1;
+  canvas.width = Math.round(spec.w * scale); canvas.height = Math.round(spec.h * scale);
   const ctx = canvas.getContext('2d', { alpha: false }) as CanvasRenderingContext2D;
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;overflow:hidden;opacity:0;pointer-events:none';
   document.body.appendChild(host);
-  const W = spec.w, H = spec.h, fps = spec.fps, u = W / 720;
+  const W = canvas.width, H = canvas.height, fps = spec.fps;
   const hasFilter = 'filter' in ctx;
   const vignette = ctx.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, H * 0.75);
   vignette.addColorStop(0, 'rgba(0,0,0,0)'); vignette.addColorStop(1, 'rgba(0,0,0,0.45)');
@@ -489,13 +503,15 @@ export async function renderReel(spec: ReelSpec, media: ReelMedia[], opts: Rende
       shots.set(i, p);
       p.then(s => { ready.set(i, s); });
     };
-    for (let i = 0; i < Math.min(3, spec.segs.length); i++) prepare(i);
-    if (spec.segs.length) await shots.get(0);
-    await Promise.race([Promise.all([...shots.values()]), wait(4000)]);
-
     let music: Music | null = null;
     if (spec.audio) music = await loadMusic(spec.audio).catch(() => null);
     const sink = opts.preview ? null : await makeSink(canvas, fps, music, spec.audio, total, spec.bitrate);
+    // Saving with an encoder goes frame by frame (below), and reads the clips itself.
+    if (!sink?.offline) {
+      for (let i = 0; i < Math.min(3, spec.segs.length); i++) prepare(i);
+      if (spec.segs.length) await shots.get(0);
+      await Promise.race([Promise.all([...shots.values()]), wait(4000)]);
+    }
     if (opts.preview && spec.audio) {
       audioEl = new Audio(spec.audio.aac || spec.audio.url);
       audioEl.preload = 'auto';
@@ -617,6 +633,50 @@ export async function renderReel(spec: ReelSpec, media: ReelMedia[], opts: Rende
       if (sink) { drawAt(total - 0.5 / fps); await sink.add(total - 0.5 / fps); }
     };
 
+    // Saving: every frame at its exact time n / fps, with the exact clip frame behind it. Takes as long as it
+    // takes on a slow phone, but the reel never stutters, freezes or shows a half-loaded picture at a cut.
+    const exportFrames = async () => {
+      const clips = new Map<number, Promise<Clip | null>>();
+      const open = (i: number) => {
+        if (i >= spec.segs.length || clips.has(i)) return;
+        const seg = spec.segs[i], m = media[seg.media];
+        if (m.kind !== 'video') { clips.set(i, Promise.resolve(null)); return; }
+        clips.set(i, openClip(m.uri, seg.start, seg.start + seg.dur * (seg.speed ?? 1)));
+      };
+      const shut = (i: number) => { const c = clips.get(i); if (c) { c.then(x => x?.close()); clips.set(i, Promise.resolve(null)); } };
+      const frames = Math.max(1, Math.round(total * fps));
+      let live = -1;
+      try {
+      for (let n = 0; n < frames; n++) {
+        if (opts.signal?.cancelled) throw new Error('cancelled');
+        const t = n / fps;
+        let i = 0;
+        while (i + 1 < at.length && at[i + 1] <= t) i++;
+        if (t < cutEnd) {
+          if (i !== live) {
+            for (let j = Math.max(0, live); j < i; j++) shut(j);
+            live = i;
+            open(i); open(i + 1);
+          }
+          const seg = spec.segs[i], m = media[seg.media];
+          if (m.kind === 'image') ready.set(i, images.get(seg.media)!);
+          else {
+            const clip = await clips.get(i)!;
+            const f = clip ? await clip.frameAt(seg.start + (t - at[i]) * (seg.speed ?? 1)) : null;
+            if (f) ready.set(i, { el: f.el as Pic, w: f.w, h: f.h, video: true, rot: f.rot });
+            else ready.delete(i);
+          }
+        } else if (live >= 0) { for (let j = live; j < spec.segs.length; j++) shut(j); live = -1; ready.clear(); }
+        drawAt(t);
+        await sink!.add(t);
+        if (n % 3 === 0) opts.onProgress?.(n / frames);
+      }
+      } finally {
+        ready.clear();
+        for (const c of clips.values()) c.then(x => x?.close());
+      }
+    };
+
     if (opts.preview) {
       do {
         await run();
@@ -625,7 +685,7 @@ export async function renderReel(spec: ReelSpec, media: ReelMedia[], opts: Rende
       } while (opts.loop && !opts.signal?.cancelled);
       return null;
     }
-    await run();
+    if (sink!.offline) await exportFrames(); else await run();
     const out = await sink!.finish();
     opts.onProgress?.(1);
     return out;
