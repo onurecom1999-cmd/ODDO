@@ -139,3 +139,12 @@ export function saveReel(r: ReelResult, name: string) {
 }
 
 export const canSave = true;
+
+// A template's sample reel, playing silently in its tile (falls back to the still picture).
+export function TilePreview({ id, style }: { id: string; style?: object }) {
+  return createElement('video', {
+    src: `/app/reels/${id}.mp4`, poster: `/app/reels/${id}.jpg`, autoPlay: true, loop: true, muted: true, playsInline: true, preload: 'metadata',
+    style: { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none', ...(style || {}) },
+  });
+}
+export const sampleUrl = (path: string) => path;

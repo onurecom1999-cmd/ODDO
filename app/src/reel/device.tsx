@@ -4,7 +4,8 @@ import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
-import { View } from 'react-native';
+import { Image, View } from 'react-native';
+import { SITE } from '../site';
 import { WebView as RNWebView, WebViewMessageEvent } from 'react-native-webview';
 
 // The class component's types do not match React 19's JSX types; the props below are checked by hand against the docs.
@@ -130,3 +131,9 @@ export async function shareReel(r: ReelResult, _name?: string, _text?: string): 
 
 export function saveReel(_r?: ReelResult, _name?: string) {}
 export const canSave = false;
+
+// The phone app shows the sample reel's still picture in the tile; the editor plays it live.
+export function TilePreview({ id }: { id: string; style?: object }) {
+  return <Image source={{ uri: `${SITE}/app/reels/${id}.jpg` }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />;
+}
+export const sampleUrl = (path: string) => `${SITE}${path}`;

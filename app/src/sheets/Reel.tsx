@@ -5,7 +5,7 @@ import { AiError, aiJson } from '../ai';
 import { fmt, getLang, Key, t } from '../i18n';
 import { dayKey, dayNumber, isTrainingDay, peekLog, sessionFor, totals } from '../logic/day';
 import { exName, sessionTitle } from '../logic/names';
-import { canSave, fromStored, musicUrl, pickMedia, ReelPlayer, ReelRenderer, ReelStage, saveReel, shareReel, StageHandle } from '../reel/device';
+import { canSave, fromStored, musicUrl, pickMedia, ReelPlayer, ReelRenderer, ReelStage, sampleUrl, saveReel, shareReel, StageHandle, TilePreview } from '../reel/device';
 import { TRACKS, trackById } from '../reel/music';
 import { words } from '../reel/words';
 import { Audience, autoFill, buildSpec, Fill, ReelTemplate, seconds, slotTimes, templateById, TEMPLATES } from '../reel/templates';
@@ -383,22 +383,29 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
   );
 }
 
-// Sample pictures (ODDO's exercise photos) for previews before people add their own clips.
+// ODDO's sample clips (made for ODDO), used in previews before people add their own clips.
+export const SAMPLE_CLIPS: string[] = [];
+// True once app/public/reels/<id>.mp4 exist (scripts/render-reel-previews.mjs).
+const HAS_PREVIEWS = false;
 const DEMO_FILES = ['Barbell_Squat-1', 'Barbell_Deadlift-1', 'Barbell_Bench_Press_-_Medium_Grip-0', 'Band_Assisted_Pull-Up-1', 'Barbell_Squat-0', 'Barbell_Deadlift-0'];
-const DEMO: ReelMedia[] = DEMO_FILES.map(f => ({ uri: `${Platform.OS === 'web' ? '' : SITE}/app/ex/${f}.jpg`, kind: 'image' as const }));
-const demoFill = (tpl: ReelTemplate): Fill => tpl.slots.map((_, i) => ({ media: i % DEMO.length, start: 0 }));
+const DEMO: ReelMedia[] = SAMPLE_CLIPS.length
+  ? SAMPLE_CLIPS.map(f => ({ uri: sampleUrl(`/app/reels/clips/${f}.mp4`), kind: 'video' as const, seconds: 5 }))
+  : DEMO_FILES.map(f => ({ uri: sampleUrl(`/app/ex/${f}.jpg`), kind: 'image' as const }));
+const DEMO_INFO: ClipInfo[] = DEMO.map(m => ({ seconds: m.kind === 'video' ? 5 : 0, video: m.kind === 'video', samples: [0.5, 1.5, 2.5, 3.5, 4.5].map(t => ({ t, motion: 0.05, light: 0.5, sharp: 0.08 })) }));
+const demoFill = (tpl: ReelTemplate): Fill => autoFill(tpl, DEMO_INFO, tpl.track, 1);
 
 // A template as a small 9:16 poster: its hook in the reel's own look, its rhythm as a bar, its music.
 export function TemplateTile({ tpl, vars, onPress, w, locked }: { tpl: ReelTemplate; vars: Record<string, string>; onPress: () => void; w: number; locked?: boolean }) {
   const first = tpl.lines[0];
   const ws = useMemo(() => words(fill(t(`reel.${tpl.id}.${first.id}` as Key), vars)), [tpl.id, vars.day, vars.session, vars.studio]); // eslint-disable-line react-hooks/exhaustive-deps
-  const img = DEMO[TEMPLATES.indexOf(tpl) % DEMO.length].uri;
   const tr = trackById(tpl.track);
   return (
     <Pressable accessibilityRole="button" onPress={onPress} testID={`reel-tpl-${tpl.id}`}
       style={({ pressed }) => [{ width: w, gap: 8 }, pressed && { transform: [{ scale: 0.98 }] }]}>
       <View style={{ width: w, height: Math.round(w * 1.5), borderRadius: 18, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }}>
-        <Image source={{ uri: img }} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.45 }} resizeMode="cover" />
+        <Image source={{ uri: sampleUrl(`/app/ex/${DEMO_FILES[TEMPLATES.indexOf(tpl) % DEMO_FILES.length]}.jpg`) }} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.45 }} resizeMode="cover" />
+        {HAS_PREVIEWS ? <TilePreview id={tpl.id} /> : null}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.25)' }} />
         <View style={{ flex: 1, padding: 12, justifyContent: 'space-between' }}>
           <Row style={{ justifyContent: 'space-between' }}>
             <View style={{ backgroundColor: colors.accent, borderRadius: 999, paddingVertical: 3, paddingHorizontal: 8 }}>

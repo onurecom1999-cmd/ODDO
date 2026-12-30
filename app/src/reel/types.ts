@@ -16,7 +16,7 @@ export type ReelEnd = { title: string; sub: string; code?: string; foot: string 
 export type ReelAudio = { url: string; aac?: string; start: number; volume?: number };
 export type ReelSpec = {
   w: number; h: number; fps: number; segs: ReelSeg[]; texts: ReelText[]; end?: ReelEnd; mark: boolean;
-  look?: Look; beats?: number[]; audio?: ReelAudio;
+  look?: Look; beats?: number[]; audio?: ReelAudio; bitrate?: number;
 };
 export type ReelResult = { uri: string; mime: string; ext: 'mp4' | 'webm'; blob?: Blob };
 

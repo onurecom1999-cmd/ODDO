@@ -116,13 +116,13 @@ function adtsFrames(buf: ArrayBuffer) {
 
 // ---------- encoder ----------
 
-async function makeSink(canvas: HTMLCanvasElement, fps: number, music: Music | null, audio: ReelAudio | undefined, total: number): Promise<Sink> {
+async function makeSink(canvas: HTMLCanvasElement, fps: number, music: Music | null, audio: ReelAudio | undefined, total: number, bitrate = 7_000_000): Promise<Sink> {
   const W = canvas.width, H = canvas.height;
   const G = globalThis as any;
   if (typeof G.VideoEncoder === 'function' && typeof G.VideoFrame === 'function') {
     const tries: [string, 'avc' | 'vp9'][] = [['avc1.640028', 'avc'], ['avc1.4d0028', 'avc'], ['avc1.42e028', 'avc'], ['vp09.00.31.08', 'vp9']];
     for (const [codec, kind] of tries) {
-      const cfg: VideoEncoderConfig = { codec, width: W, height: H, bitrate: 7_000_000, framerate: fps, ...(kind === 'avc' ? { avc: { format: 'avc' } } : {}) } as VideoEncoderConfig;
+      const cfg: VideoEncoderConfig = { codec, width: W, height: H, bitrate, framerate: fps, ...(kind === 'avc' ? { avc: { format: 'avc' } } : {}) } as VideoEncoderConfig;
       const ok = await VideoEncoder.isConfigSupported(cfg).then(r => !!r.supported).catch(() => false);
       if (!ok) continue;
       // Music: encode AAC here where the browser can, else copy the stored AAC frames as they are.
@@ -484,7 +484,7 @@ export async function renderReel(spec: ReelSpec, media: ReelMedia[], opts: Rende
 
     let music: Music | null = null;
     if (spec.audio) music = await loadMusic(spec.audio).catch(() => null);
-    const sink = opts.preview ? null : await makeSink(canvas, fps, music, spec.audio, total);
+    const sink = opts.preview ? null : await makeSink(canvas, fps, music, spec.audio, total, spec.bitrate);
     if (opts.preview && spec.audio) {
       audioEl = new Audio(spec.audio.aac || spec.audio.url);
       audioEl.preload = 'auto';
