@@ -368,8 +368,17 @@ function drawText(ctx: CanvasRenderingContext2D, tx: ReelText, t: number, W: num
   ctx.restore();
 }
 
-function drawMark(ctx: CanvasRenderingContext2D, W: number, H: number) {
+function drawMark(ctx: CanvasRenderingContext2D, W: number, H: number, logo?: Src | null) {
   const u = W / 720;
+  if (logo) {
+    // The person's own logo, top right, at most 150 x 90 (scaled to the reel's size).
+    const k = Math.min((150 * u) / logo.w, (90 * u) / logo.h);
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(logo.el, W - logo.w * k - 34 * u, H * 0.1 - logo.h * k + 8 * u, logo.w * k, logo.h * k);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.globalAlpha = 0.78;
   ctx.font = `${Math.round(30 * u)}px "${FONT_DISPLAY}"`;
@@ -468,8 +477,10 @@ export async function renderReel(spec: ReelSpec, media: ReelMedia[], opts: Rende
   const shots = new Map<number, Promise<Src>>();
   const ready = new Map<number, Src>();
   let audioEl: HTMLAudioElement | null = null;
+  let logoImg: Src | null = null;
   try {
     for (let i = 0; i < media.length; i++) if (media[i].kind === 'image') images.set(i, await loadImage(media[i].uri));
+    if (spec.logo) logoImg = await loadImage(spec.logo).catch(() => null);
     // Each video shot gets its own player, loaded and parked at its start a few shots ahead of time.
     const prepare = (i: number) => {
       if (i >= spec.segs.length || shots.has(i)) return;
@@ -570,7 +581,7 @@ export async function renderReel(spec: ReelSpec, media: ReelMedia[], opts: Rende
       while (i + 1 < at.length && at[i + 1] <= t) i++;
       drawShot(i, t - at[i], t);
       for (const tx of spec.texts) if (t >= tx.from && t < tx.to) drawText(ctx, tx, t, W, H);
-      if (spec.mark) drawMark(ctx, W, H);
+      if (logoImg) drawMark(ctx, W, H, logoImg); else if (spec.mark) drawMark(ctx, W, H);
     };
 
     // One run through the reel on the clock, starting each shot's player when its cut comes.

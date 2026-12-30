@@ -12,7 +12,7 @@ const API = () => (KEY().startsWith('sk-ant-') || !process.env.ANTHROPIC_BASE_UR
 const MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 // Per account (or IP) and day. Free gets a taste; Pro is generous but still capped against abuse.
 const LIMITS = {
-  free: { food_photo: 3, food_text: 5, label: 5, watch: 3, tips: 1, plan: 1, creator: 1, template: 1, fridge: 2, reelcut: 0 },
+  free: { food_photo: 3, food_text: 5, label: 5, watch: 3, tips: 1, plan: 1, creator: 1, template: 1, fridge: 2, reelcut: 1 },
   pro: { food_photo: 25, food_text: 40, label: 20, watch: 20, tips: 5, plan: 5, creator: 1, template: 1, fridge: 15, reelcut: 8 },
   ultimate: { food_photo: 40, food_text: 60, label: 30, watch: 30, tips: 10, plan: 10, creator: 15, template: 10, fridge: 25, reelcut: 20 },
 };

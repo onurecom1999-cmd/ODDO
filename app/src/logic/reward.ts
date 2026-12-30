@@ -34,6 +34,13 @@ export function dayCard(S: AppState, key = dayKey()) {
 }
 export type DayCard = ReturnType<typeof dayCard>;
 
+// Monday of the current week.
+export function thisWeekStart(now = new Date()) {
+  const d = new Date(now); d.setHours(12, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return dayKey(d);
+}
+
 // Monday of the week that just ended (the week before the current one).
 export function lastWeekStart(now = new Date()) {
   const d = new Date(now); d.setHours(12, 0, 0, 0);

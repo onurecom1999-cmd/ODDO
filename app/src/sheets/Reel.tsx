@@ -7,10 +7,13 @@ import { dayKey, dayNumber, isTrainingDay, peekLog, sessionFor, totals } from '.
 import { exName, sessionTitle } from '../logic/names';
 import { canSave, fromStored, musicUrl, pickMedia, ReelPlayer, ReelRenderer, ReelStage, sampleUrl, saveReel, shareReel, StageHandle, TilePreview } from '../reel/device';
 import { TRACKS, trackById } from '../reel/music';
+import { samplesFor } from '../reel/samples';
 import { words } from '../reel/words';
 import { Audience, autoFill, buildSpec, Fill, ReelTemplate, seconds, slotTimes, templateById, TEMPLATES } from '../reel/templates';
 import type { ClipInfo, ReelMedia, ReelResult, ReelSpec } from '../reel/types';
-import { Tier, useTier } from '../pro';
+import { startTrial, useTier } from '../pro';
+import { countReel, reelAccess, reelWho } from '../reel/access';
+import { pickPhoto, shrink } from '../media';
 import { SITE } from '../site';
 import { myStudios, studioHome } from '../studio';
 import { useApp } from '../state';
@@ -53,19 +56,20 @@ function defaults(tpl: ReelTemplate, vars: Record<string, string>) {
   return out;
 }
 
-// What the person can do here: all templates and all music with Pro (they can try every template on their own clips
-// in the preview, and only Pro saves the Pro ones); the AI director is Pro too.
-const isPro = (tier: Tier) => tier !== 'free';
+// What the person can do here (src/reel/access.ts): everything with Pro or on the first reel; later Free previews
+// every template but saves only the free ones, with the template's own music, 1 reel a week.
 
 export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => void; onOpen?: (sheet: string) => void }) {
-  const { S } = useApp();
+  const { S, update } = useApp();
   const [tplId, setTplId] = useState(id);
   const tpl = templateById(tplId);
   const toast = useToast();
   const code = useInvite();
   const vars = useReelVars();
-  const [tier] = useTier();
-  const pro = isPro(tier);
+  const [tier, setTier] = useTier();
+  const acc = reelAccess(S, tier);
+  const pro = acc.full;
+  const [wasFirst, setWasFirst] = useState(false);
   const { width } = useWindowDimensions();
   const pw = Math.min(300, width - 100);
   const stage = useRef<StageHandle>(null);
@@ -86,13 +90,17 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
   const [aiCaption, setAiCaption] = useState('');
   useEffect(() => { if (!touched) setLines(defaults(tpl, vars)); }, [vars.studio, vars.session, tplId]); // eslint-disable-line react-hooks/exhaustive-deps
   const aud: Audience = tpl.audience;
+  const who = reelWho(S) ?? 'me';
+  // Whose end card: ODDO + invite code for gym/lifestyle, the studio or the trainer for the business templates.
+  const endKind = aud === 'biz' ? (who === 'me' ? 'studio' : who) : 'me';
   const [endOn, setEndOn] = useState(true);
-  const [endTitle, setEndTitle] = useState(aud === 'me' ? 'ODDO' : aud === 'studio' ? vars.studio : vars.name || 'Coach');
-  const [endSub, setEndSub] = useState(t(`reel.end.${aud}.sub` as Key));
+  const [endTitle, setEndTitle] = useState(endKind === 'me' ? 'ODDO' : endKind === 'studio' ? vars.studio : vars.name || 'Coach');
+  const [endSub, setEndSub] = useState(t(`reel.end.${endKind}.sub` as Key));
   const [endCode, setEndCode] = useState('');
-  useEffect(() => { if (aud === 'me' && code && !endCode) setEndCode(code); }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (aud === 'studio' && vars.studio) setEndTitle(v => (v === t('reel.studio') ? vars.studio : v)); }, [vars.studio]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [phase, setPhase] = useState<'edit' | 'render' | 'done'>('edit');
+  useEffect(() => { if (endKind === 'me' && code && !endCode) setEndCode(code); }, [code]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (endKind === 'studio' && vars.studio) setEndTitle(v => (v === t('reel.studio') ? vars.studio : v)); }, [vars.studio]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [phase, setPhase] = useState<'edit' | 'render' | 'done' | 'limit'>('edit');
+  const [trialBusy, setTrialBusy] = useState(false);
   const [spec, setSpec] = useState<ReelSpec | null>(null);
   const [p, setP] = useState(0);
   const [result, setResult] = useState<ReelResult | null>(null);
@@ -100,11 +108,12 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
   const times = useMemo(() => slotTimes(tpl, track), [tplId, track]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Without own clips the preview plays ODDO's sample pictures, so the template shows how it moves.
-  const shown = media.length ? media : DEMO;
+  const demo = useMemo(() => demoMedia(tpl), [tplId]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = media.length ? media : demo;
   const plan = media.length && fillPlan.length === tpl.slots.length ? fillPlan : demoFill(tpl);
   const end = endOn ? { title: endTitle.trim() || 'ODDO', sub: endSub.trim(), code: endCode.trim() || undefined, foot: t('reel.end.foot') } : undefined;
-  const makeSpec = () => buildSpec(tpl, shown, plan, lines, end, true, { track, music, url: musicUrl });
-  const specKey = JSON.stringify([tplId, track, music, plan, lines, end, shown.map(m => m.uri)]);
+  const makeSpec = () => buildSpec(tpl, shown, plan, lines, end, acc.mark, { track, music, url: musicUrl, logo: acc.logo });
+  const specKey = JSON.stringify([tplId, track, music, plan, lines, end, shown.map(m => m.uri), acc.mark, acc.logo]);
   useEffect(() => {
     if (phase !== 'edit' || checking !== null) return;
     const h = setTimeout(() => stage.current?.play(makeSpec(), shown), 250);
@@ -205,16 +214,32 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
     }
     setAiBusy(false);
   };
+  // 7 days Pro without a card. If the free week was used already, the plans open instead.
+  const trial = async () => {
+    setTrialBusy(true);
+    const until = await startTrial().catch(() => null);
+    setTrialBusy(false);
+    if (until && new Date(until).getTime() > Date.now()) { setTier('pro'); toast(t('reel.trialOn')); setWasFirst(false); if (phase === 'limit') setPhase('edit'); }
+    else onOpen?.('pro');
+  };
+  const pickLogo = async () => {
+    const p = await pickPhoto('library');
+    if (!p) return;
+    const logo = await shrink(p, 320, 0.9, true).catch(() => '');
+    if (logo) update(d => { d.reels = { ...(d.reels || {}), logo }; });
+  };
   const make = () => {
     if (!media.length) return;
+    if (!acc.canMake) { stage.current?.stop(); setPhase('limit'); return; }
     if (tpl.pro && !pro) { toast(t('reel.proTpl')); onOpen?.('pro'); return; }
+    setWasFirst(acc.first);
     stage.current?.stop();
     setSpec(makeSpec());
     setP(0);
     setResult(null);
     setPhase('render');
   };
-  const caption = `${aiCaption || fill(t(`reel.${tpl.id}.caption` as Key), vars)}${aud === 'me' && endCode ? `\n\n${t('creator.codeLine', { code: endCode })}` : ''}${aiCaption ? '' : '\n\n#gym #fitness #dayone #oddo'}`;
+  const caption = `${aiCaption || fill(t(`reel.${tpl.id}.caption` as Key), vars)}${endKind === 'me' && endCode ? `\n\n${t('creator.codeLine', { code: endCode })}` : ''}${aiCaption ? '' : '\n\n#gym #fitness #dayone #oddo'}`;
   const fileName = `oddo-reel-${tpl.id}`;
   const thumbOf = (m: number) => infos[m]?.thumb || (media[m]?.kind === 'image' ? media[m].uri : undefined);
   const others = TEMPLATES.filter(x => x.audience === aud);
@@ -234,11 +259,18 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
         {phase === 'render' && spec ? (
           <Stack gap={14}>
             <ReelRenderer spec={spec} media={media} width={pw} onProgress={setP}
-              onDone={r => { setResult(r); setPhase('done'); }}
+              onDone={r => { setResult(r); setPhase('done'); update(d => countReel(d, wasFirst, acc.pro)); }}
               onError={() => { toast(t('reel.failed')); setPhase('edit'); }} />
             <Bold style={{ textAlign: 'center' }}>{t('reel.making', { p: Math.round(p * 100) })}</Bold>
             <Bar pct={p * 100} />
             <Small style={{ textAlign: 'center' }}>{t('reel.makingSub')}</Small>
+          </Stack>
+        ) : phase === 'limit' ? (
+          <Stack gap={14}>
+            <Text style={{ fontFamily: fonts.display, fontSize: 30, lineHeight: 32, color: colors.text, textTransform: 'uppercase', textAlign: 'center' }}>{t('reel.limitTitle')}</Text>
+            <Body style={{ textAlign: 'center' }}>{t('reel.limitSub')}</Body>
+            <ReelOffer busy={trialBusy} onTrial={trial} plain />
+            <View style={{ alignItems: 'center' }}><LinkButton label={t('back')} onPress={() => setPhase('edit')} /></View>
           </Stack>
         ) : phase === 'done' && result ? (
           <Stack gap={14}>
@@ -246,6 +278,12 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
             <ReelPlayer uri={result.uri} width={pw} />
             <Button label={t('reel.share')} onPress={async () => { const r = await shareReel(result, fileName, caption).catch(() => 'cancelled' as const); if (r === 'saved') toast(t('reel.saved')); }} />
             {canSave ? <Button variant="ghost" label={t('reel.save')} onPress={() => { saveReel(result, fileName); toast(t('reel.saved')); }} /> : null}
+            {wasFirst && !acc.pro ? <ReelOffer busy={trialBusy} onTrial={trial} onLater={() => setWasFirst(false)} /> : null}
+            {!wasFirst && !acc.pro ? (
+              <Pressable accessibilityRole="button" onPress={() => onOpen?.('pro')}>
+                <Card style={{ gap: 4 }}><Bold>{t('reel.upsell')}</Bold><Small>{t('reel.upsellSub')}</Small></Card>
+              </Pressable>
+            ) : null}
             <Card style={{ gap: 6 }}><Body>{music ? t('reel.musicTip') : t('reel.soundTip')}</Body></Card>
             <Card style={{ gap: 8 }}>
               <Eyebrow>{t('reel.caption')}</Eyebrow>
@@ -331,7 +369,8 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
               </Stack>
             ) : null}
 
-            <Button label={tpl.pro && !pro ? t('reel.makePro') : t('reel.make')} disabled={!media.length || checking !== null} onPress={make} />
+            {acc.first ? <Small style={{ textAlign: 'center', color: colors.accent }}>{t('reel.firstFree')}</Small> : null}
+            <Button label={!acc.canMake ? t('reel.makeWeek') : tpl.pro && !pro ? t('reel.makePro') : t('reel.make')} disabled={!media.length || checking !== null} onPress={make} />
 
             {/* AI director */}
             <Card style={{ gap: 10, borderColor: colors.accent }}>
@@ -340,7 +379,7 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
                 <Badge label="PRO" accent />
               </Row>
               <Small>{t('reel.aiSub')}</Small>
-              <Field value={wish} onChangeText={setWish} placeholder={t(`reel.aiPh.${aud}` as Key)} multiline maxLength={400} />
+              <Field value={wish} onChangeText={setWish} placeholder={t(`reel.aiPh.${endKind}` as Key)} multiline maxLength={400} />
               <Button small label={aiBusy ? t('reel.aiBusy') : pro ? t('reel.aiGo') : t('reel.aiUnlock')} disabled={aiBusy || (pro && (!wish.trim() || !media.length))} onPress={director} />
               {pro && !media.length ? <Small>{t('reel.aiNeedClips')}</Small> : null}
               {aiNote ? <Body style={{ color: colors.accent }}>{aiNote}</Body> : null}
@@ -375,7 +414,19 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
                 <Field label={t('reel.endCode')} value={endCode} onChangeText={setEndCode} maxLength={16} autoCapitalize="characters" />
               </Stack>
             ) : null}
-            <Small>{t('reels.free')}</Small>
+            <Eyebrow style={{ marginTop: 6 }}>{t('reel.logo')}</Eyebrow>
+            {tier === 'ultimate' ? (
+              <Row style={{ gap: 12 }}>
+                {S.reels?.logo ? <Image source={{ uri: S.reels.logo }} style={{ width: 56, height: 56, borderRadius: 10, backgroundColor: colors.surface2 }} resizeMode="contain" /> : null}
+                <Button small variant="ghost" label={S.reels?.logo ? t('reel.logoChange') : t('reel.logoPick')} onPress={pickLogo} />
+                {S.reels?.logo ? <LinkButton label={t('remove')} onPress={() => update(d => { if (d.reels) delete d.reels.logo; })} /> : null}
+              </Row>
+            ) : (
+              <Pressable accessibilityRole="button" onPress={() => onOpen?.('pro')}>
+                <Row style={{ gap: 8 }}><Badge label="Ultimate" accent /><Small style={{ flex: 1 }}>{t('reel.logoUlt')}</Small></Row>
+              </Pressable>
+            )}
+            <Small>{acc.pro ? t('reel.planPro') : acc.first ? t('reel.planFirst') : acc.weekUsed ? t('reel.planUsed') : t('reel.planFree')}</Small>
           </Stack>
         )}
       </Stack>
@@ -383,16 +434,25 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
   );
 }
 
-// ODDO's sample clips (made for ODDO), used in previews before people add their own clips.
-export const SAMPLE_CLIPS: string[] = [];
-// True once app/public/reels/<id>.mp4 exist (scripts/render-reel-previews.mjs).
-const HAS_PREVIEWS = false;
-const DEMO_FILES = ['Barbell_Squat-1', 'Barbell_Deadlift-1', 'Barbell_Bench_Press_-_Medium_Grip-0', 'Band_Assisted_Pull-Up-1', 'Barbell_Squat-0', 'Barbell_Deadlift-0'];
-const DEMO: ReelMedia[] = SAMPLE_CLIPS.length
-  ? SAMPLE_CLIPS.map(f => ({ uri: sampleUrl(`/app/reels/clips/${f}.mp4`), kind: 'video' as const, seconds: 5 }))
-  : DEMO_FILES.map(f => ({ uri: sampleUrl(`/app/ex/${f}.jpg`), kind: 'image' as const }));
-const DEMO_INFO: ClipInfo[] = DEMO.map(m => ({ seconds: m.kind === 'video' ? 5 : 0, video: m.kind === 'video', samples: [0.5, 1.5, 2.5, 3.5, 4.5].map(t => ({ t, motion: 0.05, light: 0.5, sharp: 0.08 })) }));
-const demoFill = (tpl: ReelTemplate): Fill => autoFill(tpl, DEMO_INFO, tpl.track, 1);
+// Shown right after the first reel (and when this week's free reel is used): the Pro week, no card.
+function ReelOffer({ busy, onTrial, onLater, plain }: { busy: boolean; onTrial: () => void; onLater?: () => void; plain?: boolean }) {
+  return (
+    <Card style={{ gap: 10, borderColor: colors.accent, borderWidth: 2 }}>
+      {!plain ? <Text style={{ fontFamily: fonts.display, fontSize: 24, lineHeight: 27, color: colors.accent, textTransform: 'uppercase' }}>{t('reel.offerTitle')}</Text> : null}
+      <Body>{t('reel.offerSub')}</Body>
+      <Stack gap={4}>
+        {(['o1', 'o2', 'o3', 'o4'] as const).map(k => <Row key={k} style={{ gap: 8 }}><Text style={{ color: colors.accent, fontFamily: fonts.heavy, fontSize: 14 }}>✓</Text><Small style={{ flex: 1 }}>{t(`reel.offer.${k}` as Key)}</Small></Row>)}
+      </Stack>
+      <Button label={busy ? '…' : t('reel.offerGo')} disabled={busy} onPress={onTrial} />
+      <Small style={{ textAlign: 'center' }}>{t('reel.offerFine')}</Small>
+      {onLater ? <View style={{ alignItems: 'center' }}><LinkButton label={t('reel.offerLater')} onPress={onLater} /></View> : null}
+    </Card>
+  );
+}
+
+// The template's own sample clips, until people add theirs.
+const demoMedia = (tpl: ReelTemplate): ReelMedia[] => samplesFor(tpl.id).map(f => ({ uri: sampleUrl(`/app/reels/clips/${f}.mp4`), kind: 'video' as const, seconds: 5 }));
+const demoFill = (tpl: ReelTemplate): Fill => autoFill(tpl, samplesFor(tpl.id).map(() => ({ seconds: 5, video: true, samples: [0.5, 1.5, 2.5, 3.5, 4.5].map(t => ({ t, motion: 0.05, light: 0.5, sharp: 0.08 })) })), tpl.track, 1);
 
 // A template as a small 9:16 poster: its hook in the reel's own look, its rhythm as a bar, its music.
 export function TemplateTile({ tpl, vars, onPress, w, locked }: { tpl: ReelTemplate; vars: Record<string, string>; onPress: () => void; w: number; locked?: boolean }) {
@@ -403,8 +463,7 @@ export function TemplateTile({ tpl, vars, onPress, w, locked }: { tpl: ReelTempl
     <Pressable accessibilityRole="button" onPress={onPress} testID={`reel-tpl-${tpl.id}`}
       style={({ pressed }) => [{ width: w, gap: 8 }, pressed && { transform: [{ scale: 0.98 }] }]}>
       <View style={{ width: w, height: Math.round(w * 1.5), borderRadius: 18, backgroundColor: colors.surface2, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' }}>
-        <Image source={{ uri: sampleUrl(`/app/ex/${DEMO_FILES[TEMPLATES.indexOf(tpl) % DEMO_FILES.length]}.jpg`) }} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0.45 }} resizeMode="cover" />
-        {HAS_PREVIEWS ? <TilePreview id={tpl.id} /> : null}
+        <TilePreview id={tpl.id} />
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.25)' }} />
         <View style={{ flex: 1, padding: 12, justifyContent: 'space-between' }}>
           <Row style={{ justifyContent: 'space-between' }}>

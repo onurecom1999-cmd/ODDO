@@ -17,6 +17,8 @@ export type ReelAudio = { url: string; aac?: string; start: number; volume?: num
 export type ReelSpec = {
   w: number; h: number; fps: number; segs: ReelSeg[]; texts: ReelText[]; end?: ReelEnd; mark: boolean;
   look?: Look; beats?: number[]; audio?: ReelAudio; bitrate?: number;
+  // Ultimate: the person's own logo in the corner instead of the ODDO mark (shown even when mark is false).
+  logo?: string;
 };
 export type ReelResult = { uri: string; mime: string; ext: 'mp4' | 'webm'; blob?: Blob };
 

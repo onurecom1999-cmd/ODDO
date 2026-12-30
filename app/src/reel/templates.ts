@@ -5,7 +5,8 @@
 import { trackById } from './music';
 import type { ClipInfo, Fx, Look, ReelEnd, ReelMedia, ReelSeg, ReelSpec, ReelText, TextStyle, Trans } from './types';
 
-export type Audience = 'me' | 'studio' | 'coach';
+// Three small groups, on purpose: gym, lifestyle, and studio & trainer. Few templates that work, not a huge catalogue.
+export type Audience = 'gym' | 'life' | 'biz';
 // action: lots of movement; calm: steady, good under text; hero: the strongest shot of all.
 export type Need = 'action' | 'calm' | 'hero' | 'any';
 export type Slot = { b: number; need: Need; trans: Trans; fx: Fx; speed?: number; bw?: boolean };
@@ -37,57 +38,45 @@ function S(spec: string): Slot[] {
 const L = (id: string, style: TextStyle, a: number, b = a): TplLine => ({ id, style, a, b });
 
 export const TEMPLATES: ReelTemplate[] = [
-  // ---- for me
-  { id: 'dayone', audience: 'me', track: 'phonk', look: 'punchy', min: 3,
+  // ---- gym
+  { id: 'dayone', audience: 'gym', track: 'phonk', look: 'punchy', min: 3,
     slots: S('4 h zoomin, 2 a flash punch, 2 a whip pulse, 2 a glitch shake, 2 a zoom pulse, 2 a spin punch, 4 c fade zoomin, 4 h flash slow zoomin'),
     lines: [L('l1', 'counter', 0), L('l2', 'hook', 1, 4), L('l3', 'big', 6, 7)] },
-  { id: 'workout', audience: 'me', track: 'house', look: 'clean', min: 3, data: 'workout',
+  { id: 'workout', audience: 'gym', track: 'house', look: 'clean', min: 3, data: 'workout',
     slots: S('4 c zoomin, 4 a slide pulse, 4 a whip zoomout, 4 a slide pulse, 4 a whip zoomin, 4 h zoom slow'),
     lines: [L('l1', 'hook', 0), L('ex1', 'tag', 1), L('ex2', 'tag', 2), L('ex3', 'tag', 3), L('ex4', 'tag', 4), L('l6', 'cta', 5)] },
-  { id: 'pov', audience: 'me', track: 'trap', look: 'cold', min: 4,
-    slots: S('4 c zoomin, 1 a flash punch, 1 a whip, 1 a glitch, 1 a whip, 1 a shake punch, 1 a zoom, 1 a glitch, 1 a whip, 2 a spin pulse, 2 a zoom shake, 4 h flash slow'),
-    lines: [L('l1', 'hook', 0, 8), L('l2', 'big', 9, 11)] },
-  { id: 'glowup', audience: 'me', track: 'funk', look: 'warm', min: 2, data: 'progress',
-    slots: S('4 c zoomin bw, 1 a flash punch, 1 a whip, 2 h zoom pulse, 6 h flash zoomin'),
-    lines: [L('l1', 'tag', 0), L('l2', 'tag', 3, 4), L('l3', 'hook', 4)] },
-  { id: 'numbers', audience: 'me', track: 'epic', look: 'punchy', min: 3, data: 'numbers',
-    slots: S('4 c zoomin, 4 a whip pulse, 4 a slide zoomout, 4 a whip pulse, 4 h flash slow'),
-    lines: [L('l1', 'hook', 0), L('l2', 'tag', 1), L('l3', 'tag', 2), L('l4', 'tag', 3), L('l5', 'big', 4)] },
-  { id: 'beast', audience: 'me', track: 'dnb', look: 'bw', pro: true, min: 4,
+  { id: 'beast', audience: 'gym', track: 'dnb', look: 'bw', pro: true, min: 4,
     slots: S('2 c zoomin, 1 a flash shake, 1 a glitch, 1 a whip shake, 1 a zoom, 1 a glitch shake, 1 a whip, 1 a flash shake, 1 a spin, 2 a zoom pulse, 2 a glitch shake, 4 h flash slow punch'),
     lines: [L('l1', 'hook', 0, 4), L('l2', 'big', 9, 11)] },
-  { id: 'cinema', audience: 'me', track: 'epic', look: 'cold', pro: true, min: 3,
-    slots: S('4 c fade zoomin slow, 4 a fade slow zoomout, 2 a blur pulse, 2 a blur pulse, 4 h zoom slow zoomin, 4 c fade slow zoomout'),
-    lines: [L('l1', 'hook', 0, 1), L('l2', 'big', 4, 5)] },
-  { id: 'pr', audience: 'me', track: 'trap', look: 'punchy', pro: true, min: 2,
+  { id: 'pr', audience: 'gym', track: 'trap', look: 'punchy', pro: true, min: 2,
     slots: S('2 c zoomin, 2 c slide zoomin, 2 a whip pulse, 2 a shake punch, 8 h flash slow zoomin'),
     lines: [L('l1', 'hook', 0, 3), L('l2', 'counter', 4)] },
-  // ---- my studio
-  { id: 'tour', audience: 'studio', track: 'house', look: 'warm', min: 4,
+  // ---- lifestyle
+  { id: 'pov', audience: 'life', track: 'trap', look: 'cold', min: 4,
+    slots: S('4 c zoomin, 1 a flash punch, 1 a whip, 1 a glitch, 1 a whip, 1 a shake punch, 1 a zoom, 1 a glitch, 1 a whip, 2 a spin pulse, 2 a zoom shake, 4 h flash slow'),
+    lines: [L('l1', 'hook', 0, 8), L('l2', 'big', 9, 11)] },
+  { id: 'glowup', audience: 'life', track: 'funk', look: 'warm', min: 2, data: 'progress',
+    slots: S('4 c zoomin bw, 1 a flash punch, 1 a whip, 2 h zoom pulse, 6 h flash zoomin'),
+    lines: [L('l1', 'tag', 0), L('l2', 'tag', 3, 4), L('l3', 'hook', 4)] },
+  { id: 'numbers', audience: 'life', track: 'epic', look: 'punchy', min: 3, data: 'numbers',
+    slots: S('4 c zoomin, 4 a whip pulse, 4 a slide zoomout, 4 a whip pulse, 4 h flash slow'),
+    lines: [L('l1', 'hook', 0), L('l2', 'tag', 1), L('l3', 'tag', 2), L('l4', 'tag', 3), L('l5', 'big', 4)] },
+  { id: 'cinema', audience: 'life', track: 'epic', look: 'cold', pro: true, min: 3,
+    slots: S('4 c fade zoomin slow, 4 a fade slow zoomout, 2 a blur pulse, 2 a blur pulse, 4 h zoom slow zoomin, 4 c fade slow zoomout'),
+    lines: [L('l1', 'hook', 0, 1), L('l2', 'big', 4, 5)] },
+  // ---- studio & trainer
+  { id: 'tour', audience: 'biz', track: 'house', look: 'warm', min: 4,
     slots: S('4 c zoomin, 2 a whip pulse, 2 a whip, 2 a slide pulse, 2 a whip, 2 a zoom pulse, 2 a whip, 4 h flash zoomin'),
     lines: [L('l1', 'hook', 0, 1), L('l2', 'tag', 2, 3), L('l3', 'tag', 4, 6), L('l4', 'cta', 7)] },
-  { id: 'offer', audience: 'studio', track: 'edm', look: 'punchy', min: 3,
-    slots: S('2 a zoomin, 1 a flash punch, 1 a whip, 1 a glitch, 1 a zoom punch, 2 a whip pulse, 2 a spin pulse, 4 h flash zoomin'),
-    lines: [L('l1', 'big', 0, 3), L('l2', 'hook', 4, 6), L('l3', 'cta', 7)] },
-  { id: 'newyear', audience: 'studio', track: 'epic', look: 'punchy', min: 3,
+  { id: 'newyear', audience: 'biz', track: 'epic', look: 'punchy', min: 3,
     slots: S('4 c zoomin, 2 a flash punch, 2 a whip pulse, 2 a zoom pulse, 2 a glitch, 2 a whip pulse, 4 h flash slow'),
     lines: [L('l1', 'hook', 0, 2), L('l2', 'tag', 3, 5), L('l3', 'cta', 6)] },
-  { id: 'classes', audience: 'studio', track: 'edm', look: 'punchy', pro: true, min: 4,
-    slots: S('4 c zoomin, 2 a slide pulse, 2 a slide pulse, 2 a slide pulse, 2 a slide pulse, 2 a zoom shake, 4 h flash zoomin'),
-    lines: [L('l1', 'hook', 0), L('l2', 'tag', 1), L('l3', 'tag', 2), L('l4', 'tag', 3), L('l5', 'tag', 4), L('l6', 'cta', 6)] },
-  // ---- as a coach
-  { id: 'tips', audience: 'coach', track: 'boombap', look: 'clean', min: 3,
+  { id: 'tips', audience: 'biz', track: 'boombap', look: 'clean', min: 3,
     slots: S('3 c zoomin, 3 a slide zoomin, 3 a slide zoomout, 3 a slide zoomin, 2 h flash zoomin'),
     lines: [L('l1', 'hook', 0), L('l2', 'tag', 1), L('l3', 'tag', 2), L('l4', 'tag', 3), L('l5', 'cta', 4)] },
-  { id: 'client', audience: 'coach', track: 'funk', look: 'warm', min: 2, data: 'progress',
+  { id: 'client', audience: 'biz', track: 'funk', look: 'warm', pro: true, min: 2, data: 'progress',
     slots: S('4 c zoomin bw, 1 a flash punch, 1 a whip, 2 a zoom pulse, 6 h flash zoomin'),
     lines: [L('l1', 'hook', 0, 1), L('l2', 'tag', 3), L('l3', 'cta', 4)] },
-  { id: 'spots', audience: 'coach', track: 'trap', look: 'punchy', min: 3,
-    slots: S('4 c zoomin, 1 a flash punch, 1 a whip, 1 a glitch, 1 a zoom, 2 a whip pulse, 2 a slide pulse, 4 h flash zoomin'),
-    lines: [L('l1', 'big', 0, 4), L('l2', 'tag', 5, 6), L('l3', 'cta', 7)] },
-  { id: 'method', audience: 'coach', track: 'boombap', look: 'cold', pro: true, min: 3,
-    slots: S('2 c zoomin, 2 a whip pulse, 2 a whip pulse, 2 a whip pulse, 2 a zoom slow, 2 h flash zoomin'),
-    lines: [L('l1', 'hook', 0), L('l2', 'tag', 1), L('l3', 'tag', 2), L('l4', 'tag', 3), L('l5', 'big', 4), L('l6', 'cta', 5)] },
 ];
 
 export const templateById = (id: string) => TEMPLATES.find(x => x.id === id) ?? TEMPLATES[0];
@@ -187,7 +176,7 @@ export function autoFill(tpl: ReelTemplate, infos: ClipInfo[], trackId = tpl.tra
 
 // The finished plan for the renderer.
 export function buildSpec(tpl: ReelTemplate, media: ReelMedia[], fill: Fill, lines: Record<string, string>, end: ReelEnd | undefined, mark: boolean,
-  opts: { track?: string; music?: boolean; web?: boolean; url?: (id: string) => string; size?: { w: number; h: number } } = {}): ReelSpec {
+  opts: { track?: string; music?: boolean; web?: boolean; url?: (id: string) => string; size?: { w: number; h: number }; logo?: string } = {}): ReelSpec {
   const trackId = opts.track ?? tpl.track;
   const times = slotTimes(tpl, trackId);
   const segs: ReelSeg[] = tpl.slots.map((s, i) => {
@@ -201,7 +190,7 @@ export function buildSpec(tpl: ReelTemplate, media: ReelMedia[], fill: Fill, lin
     .filter(x => x.text);
   const size = opts.size ?? { w: 720, h: 1280 };
   return {
-    ...size, fps: 30, segs, texts, end, mark, look: tpl.look, beats: times.beats,
+    ...size, fps: 30, segs, texts, end, mark, logo: opts.logo, look: tpl.look, beats: times.beats,
     audio: opts.music === false || !opts.url ? undefined : { url: opts.url(trackId), start: times.start, volume: 0.9 },
   };
 }

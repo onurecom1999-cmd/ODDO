@@ -1,1 +1,1 @@
-export default ["dayone","workout","pov","glowup","numbers","beast","cinema","pr","tour","offer","newyear","classes","tips","client","spots","method"];
+export default ["dayone","workout","beast","pr","pov","glowup","numbers","cinema","tour","newyear","tips","client"];
