@@ -1878,6 +1878,21 @@ export const de = {
   "reel.spots.l2": "Training + Ernährung in einer App",
   "reel.spots.l3": "Schreib mir „START“",
   "reel.spots.caption": "Nur 3 Plätze frei. Schreib mir START.",
+  // welcome
+  "welcome.title": "Willkommen bei ODDO",
+  "welcome.lead": "Alles für deinen Tag in einer App. Kurz, was du damit machen kannst:",
+  "welcome.food.t": "Essen fotografieren",
+  "welcome.food.s": "Foto, Barcode oder Suche. Kalorien und Protein sind drin.",
+  "welcome.train.t": "Dein Trainingsplan",
+  "welcome.train.s": "Jeden Tag steht oben, was dran ist. Satz für Satz abhaken.",
+  "welcome.reels.t": "Reels aus deinen Clips",
+  "welcome.reels.s": "Für dich, dein Studio oder deine Kunden. Fertig geschnitten im Reels-Tab.",
+  "welcome.community.t": "Nicht allein",
+  "welcome.community.s": "Gruppen mit Freunden und die Day One Challenge.",
+  "welcome.body.t": "Noch 30 Sekunden für genaue Zahlen",
+  "welcome.body.s": "Gib Alter, Größe und Gewicht ein. Dann berechnen wir deinen Kalorien- und Proteinbedarf genau für dich.",
+  "welcome.body.cta": "Meine Daten eingeben",
+  "welcome.later": "Später",
 };
 
 export type Key = keyof typeof de;
