@@ -3,31 +3,48 @@ import { View } from 'react-native';
 import { renderReel } from './engine';
 import type { ReelMedia, ReelResult, ReelSpec } from './types';
 
+// How long a clip is, without hanging when the browser will not read it (iPhone Safari can skip metadata).
+function clipSeconds(uri: string): Promise<number> {
+  return new Promise(ok => {
+    const v = document.createElement('video');
+    let done = false;
+    const end = (n: number) => { if (done) return; done = true; clearTimeout(timer); v.remove(); ok(n); };
+    const timer = setTimeout(() => end(0), 4000);
+    v.muted = true; v.playsInline = true; v.preload = 'metadata';
+    v.setAttribute('playsinline', '');
+    v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+    v.onloadedmetadata = () => end(Number.isFinite(v.duration) ? v.duration : 0);
+    v.onerror = () => end(0);
+    document.body.appendChild(v);
+    v.src = uri;
+    v.load();
+  });
+}
+
 // Clips and photos chosen in the browser, in the order picked. Empty when cancelled.
+// The input sits in the page while open: iPhone Safari does not report the choice from a detached input.
 export function pickMedia(max = 10): Promise<ReelMedia[]> {
   return new Promise(resolve => {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = 'video/*,image/*';
     input.multiple = true;
+    input.style.cssText = 'position:fixed;left:-1000px;top:0;width:1px;height:1px;opacity:0';
+    document.body.appendChild(input);
+    let settled = false;
+    const finish = (out: ReelMedia[]) => { if (settled) return; settled = true; input.remove(); resolve(out); };
     input.onchange = async () => {
       const files = [...(input.files ?? [])].slice(0, max);
       const out: ReelMedia[] = [];
       for (const f of files) {
         const uri = URL.createObjectURL(f);
-        if (f.type.startsWith('image/')) { out.push({ uri, kind: 'image' }); continue; }
-        const seconds = await new Promise<number>(ok => {
-          const v = document.createElement('video');
-          v.preload = 'metadata';
-          v.onloadedmetadata = () => ok(Number.isFinite(v.duration) ? v.duration : 0);
-          v.onerror = () => ok(-1);
-          v.src = uri;
-        });
-        if (seconds >= 0) out.push({ uri, kind: 'video', seconds });
+        const isVideo = f.type.startsWith('video/') || /\.(mov|mp4|m4v|webm|3gp)$/i.test(f.name);
+        if (!isVideo) { out.push({ uri, kind: 'image' }); continue; }
+        out.push({ uri, kind: 'video', seconds: await clipSeconds(uri) });
       }
-      resolve(out);
+      finish(out);
     };
-    input.oncancel = () => resolve([]);
+    input.oncancel = () => finish([]);
     input.click();
   });
 }

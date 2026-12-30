@@ -20,8 +20,9 @@ async function load(m: ReelMedia, host: HTMLElement): Promise<Src> {
     const img = new Image();
     img.decoding = 'async';
     img.src = m.uri;
-    await img.decode().catch(() => new Promise((ok, fail) => { img.onload = ok; img.onerror = fail; }));
-    return { el: img, w: img.naturalWidth, h: img.naturalHeight, video: false };
+    await img.decode().catch(() => (img.complete ? undefined : new Promise(ok => { img.onload = ok; img.onerror = ok; setTimeout(ok, 8000); })));
+    // A photo the browser cannot read (HEIC outside Safari) stays dark instead of stopping the whole reel.
+    return { el: img, w: img.naturalWidth || 0, h: img.naturalHeight || 0, video: false };
   }
   const v = document.createElement('video');
   v.muted = true; v.defaultMuted = true; v.playsInline = true; v.preload = 'auto';
@@ -29,11 +30,16 @@ async function load(m: ReelMedia, host: HTMLElement): Promise<Src> {
   v.style.cssText = 'position:absolute;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
   host.appendChild(v);
   v.src = m.uri;
-  await new Promise<void>((ok, fail) => {
-    const timer = setTimeout(() => fail(new Error('video-timeout')), 20000);
-    v.onloadeddata = () => { clearTimeout(timer); ok(); };
-    v.onerror = () => { clearTimeout(timer); fail(new Error('video-load')); };
+  v.load();
+  // iPhone Safari loads only metadata until a video plays: a short muted play brings the first picture.
+  const ok = await new Promise<boolean>(done => {
+    const timer = setTimeout(() => done(v.readyState >= 1), 20000);
+    const fin = (r: boolean) => { clearTimeout(timer); done(r); };
+    v.onloadeddata = () => fin(true);
+    v.onloadedmetadata = () => { if (v.readyState < 2) v.play().then(() => v.pause()).catch(() => {}); };
+    v.onerror = () => fin(false);
   });
+  if (!ok) return { el: v, w: 0, h: 0, video: false };
   return { el: v, w: v.videoWidth, h: v.videoHeight, video: true };
 }
 
