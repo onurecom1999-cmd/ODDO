@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { OAuthResult, oauthWorksHere, Provider, providers, signInWith } from '../account';
+import { OAuthResult, Provider, providers, signInWith } from '../account';
 import { t } from '../i18n';
 import { colors, fonts } from '../theme';
 import { useToast } from './kit';
@@ -24,7 +24,7 @@ const AppleLogo = () => (
 export function SocialLogin({ onDone, login }: { onDone: (r: OAuthResult) => void; login?: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState<Provider | null>(null);
-  const list = oauthWorksHere() ? providers() : [];
+  const list = providers();
   if (!list.length) return null;
   const go = async (p: Provider) => {
     setBusy(p);
