@@ -272,7 +272,7 @@ function Main() {
       {sheet === 'weekly' ? <RewardSheet week onClose={close} /> : null}
       {sheet === 'cal' ? <Sheet visible title={t('tab.cal')} onClose={close}><Calendar /></Sheet> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
-      {sheet?.startsWith('reel:') ? <ReelSheet id={sheet.slice(5)} onClose={close} /> : null}
+      {sheet?.startsWith('reel:') ? <ReelSheet id={sheet.slice(5)} onClose={close} onOpen={open} /> : null}
       {sheet === 'creator' ? <CreatorSheet onClose={close} onPro={() => setSheet('pro')} onEarn={() => setSheet('earn')} /> : null}
       {sheet === 'account' ? <AccountSheet mode="save" onClose={close} /> : null}
       {sheet === 'food' ? <FoodPick onClose={close} onPick={m => setSheet(`food:${m}`)} onRecipes={() => setSheet('recipes')} /> : null}

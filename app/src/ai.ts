@@ -49,7 +49,7 @@ export async function estimateText(text: string, lang: string): Promise<FoodEsti
   if (!r) throw new AiError('no_food');
   return r;
 }
-export async function aiJson<T>(task: 'plan' | 'tips' | 'creator' | 'template', payload: Record<string, unknown>): Promise<T> { return call<T>(task, payload); }
+export async function aiJson<T>(task: 'plan' | 'tips' | 'creator' | 'template' | 'reelcut', payload: Record<string, unknown>): Promise<T> { return call<T>(task, payload); }
 
 // Nutrition table of a packaged product, read from a photo (values per 100 g or 100 ml).
 export type Label = { name: string; brand: string; kcal100: number; protein100: number; serving: number | null };

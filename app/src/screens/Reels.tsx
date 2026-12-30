@@ -4,6 +4,7 @@ import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { Key, t } from '../i18n';
 import { Audience, TEMPLATES } from '../reel/templates';
 import { TemplateTile, useReelVars } from '../sheets/Reel';
+import { useTier } from '../pro';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { Icon } from '../ui/icons';
@@ -15,6 +16,7 @@ export function Reels({ onOpen }: { onOpen: (sheet: string) => void }) {
   const { S } = useApp();
   const [aud, setAud] = useState<Audience>(S.biz === 'studio' ? 'studio' : S.biz === 'coach' ? 'coach' : 'me');
   const vars = useReelVars();
+  const [tier] = useTier();
   const { width } = useWindowDimensions();
   const col = Math.min(480, width) - 32;
   const w = Math.floor((col - 12) / 2);
@@ -31,7 +33,7 @@ export function Reels({ onOpen }: { onOpen: (sheet: string) => void }) {
       <Chips>{AUD.map(a => <Chip key={a} label={t(`reels.for.${a}` as Key)} on={aud === a} onPress={() => setAud(a)} />)}</Chips>
       <Muted>{t(`reels.forSub.${aud}` as Key)}</Muted>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>
-        {list.map(tpl => <TemplateTile key={tpl.id} tpl={tpl} vars={vars} w={w} onPress={() => onOpen(`reel:${tpl.id}`)} />)}
+        {list.map(tpl => <TemplateTile key={tpl.id} tpl={tpl} vars={vars} w={w} locked={tier === 'free'} onPress={() => onOpen(`reel:${tpl.id}`)} />)}
       </View>
       <Pressable accessibilityRole="button" onPress={() => onOpen('creator')}>
         <Card style={{ gap: 6 }}>
