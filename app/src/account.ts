@@ -103,12 +103,6 @@ export async function signInWith(p: Provider, step: 'link' | 'login' = 'link'): 
   return nativeOAuth(p, step);
 }
 
-// iPhone home-screen web app: Google's page opens in a separate browser sheet whose storage the app cannot see,
-// so the login lands there and the app keeps asking. The button is hidden there; the email code works.
-export const oauthWorksHere = () => {
-  if (Platform.OS !== 'web') return true;
-  try { return !(navigator as Navigator & { standalone?: boolean }).standalone; } catch { return true; }
-};
 
 // Web: full-page redirect to Google/Apple and back to /app/; finishOAuth() completes it after reload.
 async function webOAuth(p: Provider, step: 'link' | 'login'): Promise<OAuthResult> {
