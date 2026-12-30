@@ -84,6 +84,8 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
   const [slotSel, setSlotSel] = useState<number | null>(null);
   const [lines, setLines] = useState<Record<string, string>>(() => defaults(tpl, vars));
   const [touched, setTouched] = useState(false);
+  // Text on the video is optional (Onur 2026-12-30): a reel starts without text until people switch it on.
+  const [textOn, setTextOn] = useState(false);
   const [wish, setWish] = useState('');
   const [aiBusy, setAiBusy] = useState(false);
   const [aiNote, setAiNote] = useState('');
@@ -112,8 +114,9 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
   const shown = media.length ? media : demo;
   const plan = media.length && fillPlan.length === tpl.slots.length ? fillPlan : demoFill(tpl);
   const end = endOn ? { title: endTitle.trim() || 'ODDO', sub: endSub.trim(), code: endCode.trim() || undefined, foot: t('reel.end.foot') } : undefined;
-  const makeSpec = () => buildSpec(tpl, shown, plan, lines, end, acc.mark, { track, music, url: musicUrl, logo: acc.logo });
-  const specKey = JSON.stringify([tplId, track, music, plan, lines, end, shown.map(m => m.uri), acc.mark, acc.logo]);
+  const shownLines = textOn ? lines : {};
+  const makeSpec = () => buildSpec(tpl, shown, plan, shownLines, end, acc.mark, { track, music, url: musicUrl, logo: acc.logo });
+  const specKey = JSON.stringify([tplId, track, music, plan, shownLines, end, shown.map(m => m.uri), acc.mark, acc.logo]);
   useEffect(() => {
     if (phase !== 'edit' || checking !== null) return;
     const h = setTimeout(() => stage.current?.play(makeSpec(), shown), 250);
@@ -204,7 +207,7 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
       if (r?.texts && typeof r.texts === 'object') {
         const base = defaults(n, vars);
         for (const l of n.lines) if (typeof r.texts[l.id] === 'string' && r.texts[l.id].trim()) base[l.id] = String(r.texts[l.id]).slice(0, 80);
-        setLines(base); setTouched(true);
+        setLines(base); setTouched(true); setTextOn(true);
       }
       setAiCaption(typeof r?.caption === 'string' ? r.caption.slice(0, 600) : '');
       setAiNote(typeof r?.note === 'string' ? r.note.slice(0, 200) : t('reel.aiDone'));
@@ -400,8 +403,9 @@ export function ReelSheet({ id, onClose, onOpen }: { id: string; onClose: () => 
             </ScrollView>
 
             <Eyebrow style={{ marginTop: 4 }}>{t('reel.texts')}</Eyebrow>
-            <Small>{t('reel.textsSub')}</Small>
-            {tpl.lines.map((l, i) => (
+            <Chip label={t('reel.textOn')} on={textOn} onPress={() => setTextOn(v => !v)} />
+            {textOn ? <Small>{t('reel.textsSub')}</Small> : <Small>{t('reel.textOff')}</Small>}
+            {textOn && tpl.lines.map((l, i) => (
               <Field key={l.id} label={`${i + 1}`} value={lines[l.id] ?? ''} maxLength={80}
                 onChangeText={v => { setTouched(true); setLines(x => ({ ...x, [l.id]: v })); }} />
             ))}

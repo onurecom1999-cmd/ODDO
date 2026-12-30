@@ -1959,6 +1959,8 @@ export const de = {
   "reel.logoUlt": "Dein eigenes Logo statt ODDO im Video. Mit Ultimate für Trainer und Studios.",
   "pro.trialSub": "Alles aus Pro, auch für Kalorien, Training und Reels.",
   "pro.trialUsed": "Deine Gratis-Woche hattest du schon.",
+  "reel.textOn": "Text aufs Video",
+  "reel.textOff": "Ohne Text. Tipp oben, wenn du Text willst, er ist schon vorbereitet.",
 };
 
 export type Key = keyof typeof de;

@@ -1960,4 +1960,6 @@ export const en: Record<Key, string> = {
   "reel.logoUlt": "Your own logo instead of ODDO in the video. With Ultimate for coaches and gyms.",
   "pro.trialSub": "Everything in Pro, for calories, training and reels.",
   "pro.trialUsed": "You already had your free week.",
+  "reel.textOn": "Text on the video",
+  "reel.textOff": "No text. Tap above if you want text, it's ready to go.",
 };

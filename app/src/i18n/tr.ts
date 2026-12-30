@@ -1960,4 +1960,6 @@ export const tr: Record<Key, string> = {
   "reel.logoUlt": "Videoda ODDO yerine kendi logon. Antrenör ve salonlar için Ultimate ile.",
   "pro.trialSub": "Kalori, antrenman ve Reels dahil Pro'nun her şeyi.",
   "pro.trialUsed": "Ücretsiz haftanı zaten kullandın.",
+  "reel.textOn": "Videoya yazı",
+  "reel.textOff": "Yazısız. Yazı istersen yukarıya dokun, hazır bekliyor.",
 };
