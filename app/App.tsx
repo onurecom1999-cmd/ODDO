@@ -24,6 +24,7 @@ import { SettingsPage, SettingsSheet } from './src/sheets/Settings';
 import { ChatSheet, CoachSheet, useCoachSync } from './src/sheets/Coach';
 import { BusinessSheet, useStartCode, useStudioSync } from './src/sheets/Studio';
 import { TourSheet } from './src/sheets/Tour';
+import { WelcomeSheet } from './src/sheets/Welcome';
 import { remindersSupported, syncNudges } from './src/reminders';
 import { EarnSheet } from './src/sheets/Earn';
 import { CoachPlanSheet } from './src/sheets/CoachPlan';
@@ -158,9 +159,15 @@ function Main() {
   useStartCode(() => setStudioTick(n => n + 1), coachSync);
   // The short tour runs once, right after the plan.
   // No tour of the tabs: "Jetzt dran" on Today explains itself. On the phone, one question remains: when to be reminded.
+  // First the welcome screen (what ODDO does + body details), once; the reminder question follows it.
+  const afterWelcome = () => {
+    if (S.example || (S.tour ?? 0) >= TOUR) return setSheet(null);
+    if (remindersSupported && S.reminder == null) setSheet('tour'); else { update(d => { d.tour = TOUR; }); setSheet(null); }
+  };
   useEffect(() => {
-    if (S.example || (S.tour ?? 0) >= TOUR) return;
-    if (remindersSupported && S.reminder == null) setSheet('tour'); else update(d => { d.tour = TOUR; });
+    if (S.example) return;
+    if (!S.welcomed) { setSheet('welcome'); return; }
+    afterWelcome();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Perfect-day streaks worth sharing: the day card opens once for each, when no other sheet is open.
   const perfect = !S.example && dayScore(S, dayKey()).perfect, run = perfect ? streak(S) : 0;
@@ -253,6 +260,7 @@ function Main() {
       {sheet === 'fast' ? <FastSheet onClose={close} /> : null}
       {sheet === 'recipes' ? <RecipesSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
+      {sheet === 'welcome' ? <WelcomeSheet onClose={() => { update(d => { d.welcomed = true; }); afterWelcome(); }} onBody={() => { update(d => { d.welcomed = true; }); setSheet('body'); }} /> : null}
       {sheet === 'tour' ? <TourSheet remindOnly onClose={() => { close(); update(d => { d.tour = TOUR; }); }}
         onBusiness={() => { update(d => { d.tour = TOUR; }); setSheet('business'); }}
         onJoined={k => { if (k === 'studio') setStudioTick(n => n + 1); else if (k === 'coach') coachSync(); }} /> : null}
@@ -264,7 +272,7 @@ function Main() {
       {sheet === 'weekly' ? <RewardSheet week onClose={close} /> : null}
       {sheet === 'cal' ? <Sheet visible title={t('tab.cal')} onClose={close}><Calendar /></Sheet> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
-      {sheet?.startsWith('reel:') ? <ReelSheet id={sheet.slice(5)} onClose={close} /> : null}
+      {sheet?.startsWith('reel:') ? <ReelSheet id={sheet.slice(5)} onClose={close} onOpen={open} /> : null}
       {sheet === 'creator' ? <CreatorSheet onClose={close} onPro={() => setSheet('pro')} onEarn={() => setSheet('earn')} /> : null}
       {sheet === 'account' ? <AccountSheet mode="save" onClose={close} /> : null}
       {sheet === 'food' ? <FoodPick onClose={close} onPick={m => setSheet(`food:${m}`)} onRecipes={() => setSheet('recipes')} /> : null}

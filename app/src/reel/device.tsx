@@ -3,14 +3,18 @@
 import { File, Paths } from 'expo-file-system';
 import * as ImagePicker from 'expo-image-picker';
 import * as Sharing from 'expo-sharing';
-import { useMemo, useRef } from 'react';
-import { View } from 'react-native';
+import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
+import { Image, View } from 'react-native';
+import { SITE } from '../site';
 import { WebView as RNWebView, WebViewMessageEvent } from 'react-native-webview';
 
 // The class component's types do not match React 19's JSX types; the props below are checked by hand against the docs.
 const WebView = RNWebView as any;
 import { ENGINE_HTML } from './engineHtml';
-import type { ReelMedia, ReelResult, ReelSpec } from './types';
+import { trackUrl } from './music';
+import type { ClipInfo, ReelMedia, ReelResult, ReelSpec } from './types';
+
+export const musicUrl = (id: string) => trackUrl(id, false);
 
 export async function pickMedia(max = 10): Promise<ReelMedia[]> {
   try {
@@ -79,9 +83,38 @@ export function ReelRenderer({ spec, media, width, onProgress, onDone, onError }
   );
 }
 
+// The live preview and the clip check, in a visible web view running the same engine as the web app.
+export type StageHandle = { play: (spec: ReelSpec, media: ReelMedia[]) => void; stop: () => void; analyze: (media: ReelMedia[], onProgress?: (p: number) => void) => Promise<ClipInfo[]> };
+export const ReelStage = forwardRef<StageHandle, { width: number; sound: boolean }>(function ReelStage({ width, sound }, ref) {
+  const view = useRef<any>(null);
+  const ready = useRef(false);
+  const queue = useRef<string[]>([]);
+  const waiting = useRef<{ ok: (x: ClipInfo[]) => void; bad: (e: Error) => void; prog?: (p: number) => void } | null>(null);
+  const uri = useMemo(() => htmlFile('oddo-reel-stage.html', ENGINE_HTML), []);
+  const run = (js: string) => { if (ready.current) view.current?.injectJavaScript(`${js}; true;`); else queue.current.push(js); };
+  useEffect(() => { run(`window.oddoSound && window.oddoSound(${sound ? 'true' : 'false'})`); }, [sound]); // eslint-disable-line react-hooks/exhaustive-deps
+  useImperativeHandle(ref, () => ({
+    play: (spec, media) => run(`window.oddoPreview(${JSON.stringify(spec)}, ${JSON.stringify(media)})`),
+    stop: () => run('window.oddoStop && window.oddoStop()'),
+    analyze: (media, onProgress) => new Promise<ClipInfo[]>((ok, bad) => { waiting.current = { ok, bad, prog: onProgress }; run(`window.oddoAnalyze(${JSON.stringify(media)})`); }),
+  }), []);
+  const onMessage = (e: WebViewMessageEvent) => {
+    let m: any;
+    try { m = JSON.parse(e.nativeEvent.data); } catch { return; }
+    if (m.type === 'ready') { ready.current = true; const q = queue.current; queue.current = []; q.forEach(js => view.current?.injectJavaScript(`${js}; true;`)); }
+    else if (m.type === 'aprogress') waiting.current?.prog?.(m.p);
+    else if (m.type === 'analyzed') { const w = waiting.current; waiting.current = null; if (m.infos) w?.ok(m.infos); else w?.bad(new Error(m.msg || 'analyze')); }
+  };
+  return (
+    <View style={{ width, height: Math.round((width * 16) / 9), alignSelf: 'center', borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' }}>
+      <WebView ref={view} source={{ uri }} allowingReadAccessToURL={root()} onMessage={onMessage} style={{ backgroundColor: '#000' }} {...viewProps} />
+    </View>
+  );
+});
+
 export function ReelPlayer({ uri, width }: { uri: string; width: number }) {
   const page = useMemo(() => htmlFile('oddo-reel-play.html',
-    `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%}video{width:100%;height:100%;object-fit:cover}</style></head><body><video src="${uri}" autoplay loop muted playsinline controls></video></body></html>`), [uri]);
+    `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body{margin:0;background:#000;height:100%}video{width:100%;height:100%;object-fit:cover}</style></head><body><video src="${uri}" autoplay loop playsinline controls></video></body></html>`), [uri]);
   return (
     <View style={{ width, height: Math.round((width * 16) / 9), alignSelf: 'center', borderRadius: 18, overflow: 'hidden', backgroundColor: '#000' }}>
       <WebView source={{ uri: page }} allowingReadAccessToURL={root()} style={{ backgroundColor: '#000' }} {...viewProps} />
@@ -98,3 +131,9 @@ export async function shareReel(r: ReelResult, _name?: string, _text?: string): 
 
 export function saveReel(_r?: ReelResult, _name?: string) {}
 export const canSave = false;
+
+// The phone app shows the sample reel's still picture in the tile; the editor plays it live.
+export function TilePreview({ id }: { id: string; style?: object }) {
+  return <Image source={{ uri: `${SITE}/app/reels/${id}.jpg` }} style={{ position: 'absolute', width: '100%', height: '100%' }} resizeMode="cover" />;
+}
+export const sampleUrl = (path: string) => `${SITE}${path}`;

@@ -12,9 +12,9 @@ const API = () => (KEY().startsWith('sk-ant-') || !process.env.ANTHROPIC_BASE_UR
 const MODEL = process.env.AI_MODEL || 'claude-sonnet-5-5';
 // Per account (or IP) and day. Free gets a taste; Pro is generous but still capped against abuse.
 const LIMITS = {
-  free: { food_photo: 3, food_text: 5, label: 5, watch: 3, tips: 1, plan: 1, creator: 1, template: 1, fridge: 2 },
-  pro: { food_photo: 25, food_text: 40, label: 20, watch: 20, tips: 5, plan: 5, creator: 1, template: 1, fridge: 15 },
-  ultimate: { food_photo: 40, food_text: 60, label: 30, watch: 30, tips: 10, plan: 10, creator: 15, template: 10, fridge: 25 },
+  free: { food_photo: 3, food_text: 5, label: 5, watch: 3, tips: 1, plan: 1, creator: 1, template: 1, fridge: 2, reelcut: 1 },
+  pro: { food_photo: 25, food_text: 40, label: 20, watch: 20, tips: 5, plan: 5, creator: 1, template: 1, fridge: 15, reelcut: 8 },
+  ultimate: { food_photo: 40, food_text: 60, label: 30, watch: 30, tips: 10, plan: 10, creator: 15, template: 10, fridge: 25, reelcut: 20 },
 };
 const LANG = { de: 'German', en: 'English', tr: 'Turkish' };
 
@@ -98,6 +98,24 @@ ${TEMPLATE_FORMAT}
 If the frames show no workout or sport video at all, answer {"name":""}.` },
     ];
   }
+  if (task === 'reelcut') {
+    // The reel director: looks at a few frames of each clip and plans the cut the person describes.
+    const clips = (Array.isArray(b.clips) ? b.clips : []).slice(0, 12);
+    const parts = [];
+    clips.forEach((c, i) => {
+      const th = (Array.isArray(c?.thumbs) ? c.thumbs : []).slice(0, 2).map(f => String(f || '').replace(/^data:image\/\w+;base64,/, '')).filter(Boolean);
+      parts.push({ type: 'text', text: `Clip ${i}: ${c?.video ? `video, ${Number(c.seconds || 0).toFixed(1)} s, movement over time (0 calm .. 1 lots): ${JSON.stringify((c.motion || []).slice(0, 24))}` : 'photo'}` });
+      th.forEach(data => parts.push({ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data } }));
+    });
+    if (!parts.length) return null;
+    parts.push({ type: 'text', text: `You are the video editor of a fitness app. You cut short vertical reels (9:16) from the person's own clips, on the beat of the app's music.
+The person wants: "${String(b.prompt || '').slice(0, 600)}"
+Templates you can use (each slot has a length in beats and the kind of shot that fits; lines are on-screen texts tied to slots): ${JSON.stringify(b.templates || []).slice(0, 9000)}
+Music tracks: ${JSON.stringify(b.tracks || []).slice(0, 1500)}
+Pick the one template and track that fit the wish best (stay with "${String(b.template || '').slice(0, 20)}" unless the wish clearly needs another). Then fill EVERY slot of that template in order: which clip (by number) and where in it to start (seconds; leave room for the slot's length; slow-motion slots use half the time). Follow the person's wish about order and content; otherwise put the strongest moments on hero slots, steady shots under text, and do not show the same clip twice in a row. Write the template's on-screen texts in ${lang}, short and punchy, words to highlight between *stars*. Never describe or judge people's bodies. Also write a caption with 3 to 5 hashtags.
+Answer only with JSON: {"template":"id","track":"id","slots":[{"clip":0,"start":0}],"texts":{"lineId":"text"},"caption":"…","note":"one short sentence in ${lang} about what you did"}` });
+    return parts;
+  }
   if (task === 'plan') return `You are a coach. Adjust this training plan for the person. Keep the same JSON shape and only use exercise ids from the given catalog. Write notes in ${lang}.
 Answer only with JSON of the plan.
 Data: ${JSON.stringify(b.data || {}).slice(0, 12000)}`;
@@ -154,7 +172,7 @@ async function handle(req, context) {
   const task = b?.task;
   if (!(task in LIMITS.free)) return json(400, { error: 'task' });
   if ((task === 'food_photo' || task === 'label' || task === 'watch' || task === 'fridge') && String(b.image || '').length > 2_500_000) return json(413, { error: 'too_large' });
-  if (task === 'template' && JSON.stringify(b.frames || []).length > 4_500_000) return json(413, { error: 'too_large' });
+  if ((task === 'template' || task === 'reelcut') && JSON.stringify(b.frames || b.clips || []).length > 4_500_000) return json(413, { error: 'too_large' });
   const content = prompt(task, b);
   if (!content) return json(400, { error: 'task' });
   const user = await userFrom(req);
@@ -168,7 +186,7 @@ async function handle(req, context) {
     res = await fetch(API(), {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': KEY(), 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: MODEL, max_tokens: task === 'plan' ? 4000 : task === 'creator' || task === 'template' || task === 'fridge' ? 2000 : 1200, messages: [{ role: 'user', content }] }),
+      body: JSON.stringify({ model: MODEL, max_tokens: task === 'plan' ? 4000 : task === 'creator' || task === 'template' || task === 'fridge' || task === 'reelcut' ? 2000 : 1200, messages: [{ role: 'user', content }] }),
     });
   } catch {
     return json(503, { error: 'unavailable' });

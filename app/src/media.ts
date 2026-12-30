@@ -21,11 +21,11 @@ export async function pickPhoto(source: 'camera' | 'library'): Promise<Picked | 
 }
 
 // A JPEG no larger than `size` on its longest side, as a data URL (small enough to keep in app storage).
-export async function shrink(p: Picked, size: number, quality = 0.8): Promise<string> {
+export async function shrink(p: Picked, size: number, quality = 0.8, png = false): Promise<string> {
   const landscape = p.width >= p.height;
   const ctx = ImageManipulator.manipulate(p.uri);
   if (Math.max(p.width, p.height) > size) ctx.resize(landscape ? { width: size } : { height: size });
   const img = await ctx.renderAsync();
-  const out = await img.saveAsync({ compress: quality, format: SaveFormat.JPEG, base64: true });
-  return `data:image/jpeg;base64,${out.base64}`;
+  const out = await img.saveAsync({ compress: quality, format: png ? SaveFormat.PNG : SaveFormat.JPEG, base64: true });
+  return `data:image/${png ? 'png' : 'jpeg'};base64,${out.base64}`;
 }

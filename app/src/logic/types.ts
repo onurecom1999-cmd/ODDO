@@ -56,6 +56,11 @@ export type AppState = {
   biz?: 'studio' | 'coach';
   // Version of the short tour after onboarding that the person has seen.
   tour?: number;
+  // Set once the person saw the welcome screen after their first sign-in.
+  welcomed?: boolean;
+  // Reels: who they make reels for, how many they finished, the Monday of the week of their last free reel,
+  // and (Ultimate) their own logo as a small PNG data URL.
+  reels?: { for?: 'me' | 'studio' | 'coach'; made?: number; week?: string; logo?: string };
   // Set when the person already chose how they use ODDO on the start screen, so the tour does not ask again.
   asked?: boolean;
   // Set once the person saw the screen at the end of their free Pro week.

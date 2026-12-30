@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Linking, Text, View } from 'react-native';
 import { getLang, Key, LOCALE, t } from '../i18n';
-import { best, sellsHere, changeSubscription, checkout, checkoutReady, waitForTier, founderLeft, founderOffer, liveSub, mySubscription, Plan, STORE_MANAGE, Subscription, Tier, useTier } from '../pro';
+import { best, sellsHere, changeSubscription, checkout, checkoutReady, waitForTier, founderLeft, founderOffer, liveSub, mySubscription, Plan, STORE_MANAGE, Subscription, Tier, useTier, startTrial, usePerks } from '../pro';
 import { storeBilling, StorePlan, storeBuy, storePrices, storeRestore } from '../store';
 import { colors, fonts } from '../theme';
 import { Badge, Bold, Button, Card, LinkButton, Muted, Row, Sheet, Small, Stack, useToast } from '../ui/kit';
@@ -58,6 +58,7 @@ export function ProSheet({ onClose, reason }: { onClose: () => void; reason?: st
       <Stack gap={16}>
         {reason ? <Card style={{ borderColor: colors.accent }}><Muted style={{ color: colors.text }}>{reason}</Muted></Card> : null}
         <PromiseCard />
+        {tier === 'free' ? <TrialOffer onOn={() => setTier('pro')} /> : null}
         {founder && tier === 'free' ? (
           <Card style={{ borderColor: colors.accent, borderWidth: 2 }}>
             <Stack gap={10}>
@@ -161,6 +162,28 @@ export function ManageSubscription() {
       ) : (
         <Button small variant="ghost" label={t('manage.cancel')} onPress={() => setAsk(true)} />
       )}
+    </Card>
+  );
+}
+
+// The free Pro week (once per account, no card). It is also offered after the first reel; here for everyone else.
+function TrialOffer({ onOn }: { onOn: () => void }) {
+  const perks = usePerks();
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  if (!perks || perks.week_over || perks.week || perks.free_until) return null;
+  const go = async () => {
+    setBusy(true);
+    const until = await startTrial().catch(() => null);
+    setBusy(false);
+    if (until && new Date(until).getTime() > Date.now()) { onOn(); toast(t('reel.trialOn')); }
+    else toast(t('pro.trialUsed'));
+  };
+  return (
+    <Card style={{ borderColor: colors.accent, borderWidth: 2, gap: 8 }}>
+      <Bold>{t('reel.offerSub')}</Bold>
+      <Small>{t('pro.trialSub')}</Small>
+      <Button label={busy ? '…' : t('reel.offerGo')} disabled={busy} onPress={go} />
     </Card>
   );
 }
