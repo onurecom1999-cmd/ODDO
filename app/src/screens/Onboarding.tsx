@@ -9,7 +9,6 @@ import { useApp } from '../state';
 import { RoleCards } from '../ui/RoleCards';
 import { Icon, IconName } from '../ui/icons';
 import { setStartCode } from '../sheets/Studio';
-import { startTrial } from '../pro';
 import { colors, fonts } from '../theme';
 import { Bold, Button, Chip, Chips, Eyebrow, Field, H2, LinkButton, Muted, Row, Screen, Small, Stack, useToast } from '../ui/kit';
 import { Wordmark } from '../ui/Brand';
@@ -44,7 +43,7 @@ export function Onboarding({ onExample, onLogin, start }: { onExample: () => voi
   const go = () => {
     if (!goal || !style) return;
     const profile = quickProfile(goal, style, name);
-    startTrial().catch(() => {});
+    // The free Pro week starts from the offer after the first reel (Reels), not here.
     update(d => {
       d.profile = profile;
       d.plan = rulePlan(profile);
@@ -53,7 +52,6 @@ export function Onboarding({ onExample, onLogin, start }: { onExample: () => voi
       d.lang = getLang();
       d.onboarded = true;
     });
-    toast(t('quick.gift'));
   };
 
   if (phase === 'intro') {
