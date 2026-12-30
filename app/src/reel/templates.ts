@@ -188,7 +188,7 @@ export function buildSpec(tpl: ReelTemplate, media: ReelMedia[], fill: Fill, lin
   const texts: ReelText[] = tpl.lines
     .map(l => ({ text: (lines[l.id] ?? '').trim(), style: l.style, from: at[l.a] ?? 0, to: at[l.b + 1] ?? end0 }))
     .filter(x => x.text);
-  const size = opts.size ?? { w: 720, h: 1280 };
+  const size = opts.size ?? { w: 1080, h: 1920 };
   return {
     ...size, fps: 30, segs, texts, end, mark, logo: opts.logo, look: tpl.look, beats: times.beats,
     audio: opts.music === false || !opts.url ? undefined : { url: opts.url(trackId), start: times.start, volume: 0.9 },
