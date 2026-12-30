@@ -248,7 +248,7 @@ function Main() {
       </View>
       {sheet === 'train' ? <TrainSheet onClose={close} /> : null}
       {sheet?.startsWith('cardio') && !sheet.endsWith(':live') ? <CardioSheet onClose={close} initialType={(sheet.split(':')[1] || 'run') as CardioType} onLive={type => setSheet(`cardio:${type}:live`)} onWatch={() => setSheet('watch')} /> : null}
-      {sheet?.startsWith('cardio') && sheet.endsWith(':live') ? <LiveRecord onClose={close} type={(sheet.split(':')[1] || 'run') as CardioType} /> : null}
+      {sheet?.startsWith('cardio') && sheet.endsWith(':live') ? <LiveRecord onClose={close} onManual={type => setSheet(`cardio:${type}`)} type={(sheet.split(':')[1] || 'run') as CardioType} /> : null}
       {sheet === 'watch' ? <WatchSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'reward' ? <RewardSheet onClose={() => { close(); askReview(); }} /> : null}
       {sheet?.startsWith('settings') ? <SettingsSheet initial={sheet.split(':')[1] as SettingsPage | undefined} onClose={close} onOpen={open} /> : null}

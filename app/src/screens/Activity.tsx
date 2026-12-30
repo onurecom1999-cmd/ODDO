@@ -42,11 +42,11 @@ export function Activity({ onOpen }: { onOpen: (sheet: string) => void }) {
       <H1>{t('act.title')}</H1>
       <Card style={{ borderColor: colors.accent }}>
         <Stack gap={14}>
-          <Chips>{TYPES.map(x => <Chip key={x} label={t(`cardio.${x}` as Key)} on={type === x} onPress={() => setType(x)} />)}</Chips>
-          <Pressable accessibilityRole="button" onPress={() => onOpen(`cardio:${type}:live`)} style={{ alignSelf: 'center', width: 132, height: 132, borderRadius: 66, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
+          <Row style={{ gap: 6 }}>{TYPES.map(x => <Chip key={x} label={t(`cardio.${x}` as Key)} on={type === x} onPress={() => setType(x)} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }} />)}</Row>
+          <Pressable accessibilityRole="button" onPress={() => onOpen(type === 'swim' ? `cardio:${type}` : `cardio:${type}:live`)} style={{ alignSelf: 'center', width: 132, height: 132, borderRadius: 66, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontFamily: fonts.display, fontSize: 26, color: colors.ink, textTransform: 'uppercase' }}>{t('act.record')}</Text>
           </Pressable>
-          <Muted style={{ textAlign: 'center' }}>{t('act.recordSub')}</Muted>
+          <Muted style={{ textAlign: 'center' }}>{t(type === 'swim' ? 'act.recordSwim' : 'act.recordSub')}</Muted>
           <Pressable accessibilityRole="button" onPress={() => onOpen('watch')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.surface2 }}>
             <Icon name="watch" size={26} color={colors.accent} />
             <View style={{ flex: 1 }}>
