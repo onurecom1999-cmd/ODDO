@@ -1,22 +1,33 @@
 // The guided start: right after the first sign-in, ODDO shows itself one thing at a time.
-// Six short screens (Today, food, training, activity, reels, progress), each with a small picture of the real
+// Short screens (Today, food, training, activity, reels, progress, then the Pro things: 6-week picture and the offer), each with a small picture of the real
 // screen, one sentence and where to find it. Then, if the plan still runs on estimates, the body details.
 // Skippable at any time, and it can be opened again from Settings ("So funktioniert ODDO").
 import { useState } from 'react';
 import { Image, Modal, Platform, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Key, t } from '../i18n';
+import { useTier } from '../pro';
 import { SITE } from '../site';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { Icon, IconName } from '../ui/icons';
 import { Button, LinkButton, Muted } from '../ui/kit';
 
-type Step = { id: string; tab: IconName };
-const STEPS: Step[] = [
+type Step = { id: string; tab: IconName; pro?: 'pro' | 'first' };
+const BASE: Step[] = [
   { id: 'today', tab: 'today' }, { id: 'food', tab: 'today' }, { id: 'train', tab: 'today' },
-  { id: 'move', tab: 'move' }, { id: 'reels', tab: 'reels' }, { id: 'me', tab: 'me' },
+  { id: 'move', tab: 'move' }, { id: 'reels', tab: 'reels', pro: 'first' }, { id: 'me', tab: 'me' },
+  { id: 'future', tab: 'today', pro: 'pro' }, { id: 'pro', tab: 'star', pro: 'pro' },
 ];
+
+function ProBadge({ label }: { label: string }) {
+  return (
+    <View style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: colors.accent, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 }}>
+      <Icon name="star" size={13} color={colors.ink} />
+      <Text style={{ ...tiny, color: colors.ink }}>{label}</Text>
+    </View>
+  );
+}
 
 const box = { backgroundColor: colors.surface, borderColor: colors.line, borderWidth: 1, borderRadius: 18, padding: 14 } as const;
 const tiny = { fontFamily: fonts.heavy, fontSize: 10, letterSpacing: 1.6, textTransform: 'uppercase' } as const;
@@ -136,6 +147,35 @@ function Picture({ id }: { id: string }) {
       </View>
     </View>
   );
+  if (id === 'future') return (
+    <View style={{ flexDirection: 'row', gap: 10 }}>
+      {[0, 1].map(k => (
+        <View key={k} style={{ flex: 1, gap: 6 }}>
+          <View style={{ aspectRatio: 3 / 4, borderRadius: 16, overflow: 'hidden', backgroundColor: k ? colors.accent : colors.surface2, borderWidth: 1, borderColor: k ? colors.accent : colors.line, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name="me" size={k ? 96 : 84} color={k ? colors.ink : colors.dim} width={k ? 2.6 : 1.6} />
+            {k ? (
+              <View style={{ position: 'absolute', bottom: 10, left: 10, right: 10, backgroundColor: colors.ink, borderRadius: 999, paddingVertical: 6, alignItems: 'center' }}>
+                <Text style={{ color: colors.accent, fontFamily: fonts.heavy, fontSize: 13 }}>{t('guide.p.kg')}</Text>
+              </View>
+            ) : null}
+          </View>
+          <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 13, textAlign: 'center' }}>{t(k ? 'fc.six' : 'fc.now')}</Text>
+        </View>
+      ))}
+    </View>
+  );
+  if (id === 'pro') return (
+    <View style={{ ...box, borderColor: colors.accent, gap: 12 }}>
+      {(['p1', 'p2', 'p3', 'p4', 'p5'] as const).map((k, n) => (
+        <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <View style={{ width: 30, height: 30, borderRadius: 10, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' }}>
+            <Icon name={(['today', 'reels', 'coach', 'list', 'food'] as IconName[])[n]} size={16} color={colors.accent} />
+          </View>
+          <Text style={{ flex: 1, color: colors.text, fontFamily: fonts.bold, fontSize: 14 }}>{t(`guide.pro.${k}` as Key)}</Text>
+        </View>
+      ))}
+    </View>
+  );
   return (
     <View style={{ ...box, borderColor: colors.accent, gap: 10 }}>
       <Text style={{ ...tiny, color: colors.accent }}>Day One</Text>
@@ -152,8 +192,11 @@ function Picture({ id }: { id: string }) {
   );
 }
 
-export function WelcomeSheet({ onClose, onBody }: { onClose: () => void; onBody: () => void }) {
+export function WelcomeSheet({ onClose, onBody, onPro }: { onClose: () => void; onBody: () => void; onPro: () => void }) {
   const { S } = useApp();
+  const [tier] = useTier();
+  // Paying members don't need the sales pitch: they only see what the Pro things are, not the offer screen.
+  const STEPS = tier === 'free' ? BASE : BASE.filter(x => x.id !== 'pro');
   const insets = useSafeAreaInsets();
   const estimated = !!S.profile?.estimated && !S.example;
   const [i, setI] = useState(0);
@@ -181,12 +224,13 @@ export function WelcomeSheet({ onClose, onBody }: { onClose: () => void; onBody:
             <View style={{ flex: 1, justifyContent: 'center', gap: 22 }}>
               <Picture id={step.id} />
               <View style={{ gap: 10 }}>
+                {step.pro ? <ProBadge label={t(step.pro === 'first' ? 'guide.badge.first' : tier === 'free' ? 'guide.badge.pro' : 'guide.badge.yours')} /> : null}
                 <Text style={{ fontFamily: fonts.display, fontSize: 36, lineHeight: 38, color: colors.text, textTransform: 'uppercase' }}>{t(`guide.${step.id}.t` as Key)}</Text>
                 <Text style={{ color: colors.muted, fontFamily: fonts.body, fontSize: 16, lineHeight: 23 }}>{t(`guide.${step.id}.s` as Key)}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: colors.surface2, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 }}>
+                {step.id === 'pro' ? null : <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, alignSelf: 'flex-start', backgroundColor: colors.surface2, borderRadius: 999, paddingVertical: 7, paddingHorizontal: 12 }}>
                   <Icon name={step.tab} size={16} color={colors.accent} />
                   <Text style={{ color: colors.text, fontFamily: fonts.bold, fontSize: 13 }}>{t(`guide.${step.id}.where` as Key)}</Text>
-                </View>
+                </View>}
               </View>
             </View>
           )}
@@ -200,7 +244,12 @@ export function WelcomeSheet({ onClose, onBody }: { onClose: () => void; onBody:
                 </>
               ) : <Button label={t('tour.go')} onPress={onClose} />
             ) : (
-              <>
+              step.id === 'pro' ? (
+                <>
+                  <Button label={t('guide.pro.cta')} onPress={onPro} />
+                  <LinkButton label={t('guide.pro.later')} onPress={next} style={{ alignSelf: 'center' }} />
+                </>
+              ) : <>
                 <Button label={t('guide.next')} onPress={next} />
                 {i > 0 ? <LinkButton label={t('back')} onPress={() => setI(n => n - 1)} style={{ alignSelf: 'center' }} /> : <View style={{ height: 22 }} />}
               </>

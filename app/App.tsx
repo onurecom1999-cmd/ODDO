@@ -262,7 +262,7 @@ function Main() {
       {sheet === 'fast' ? <FastSheet onClose={close} /> : null}
       {sheet === 'recipes' ? <RecipesSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
-      {sheet === 'welcome' ? <WelcomeSheet onClose={() => { update(d => { d.welcomed = true; d.guided = true; }); afterWelcome(); }} onBody={() => { update(d => { d.welcomed = true; d.guided = true; }); setSheet('body'); }} /> : null}
+      {sheet === 'welcome' ? <WelcomeSheet onClose={() => { update(d => { d.welcomed = true; d.guided = true; }); afterWelcome(); }} onBody={() => { update(d => { d.welcomed = true; d.guided = true; }); setSheet('body'); }} onPro={() => { update(d => { d.welcomed = true; d.guided = true; }); setSheet('pro'); }} /> : null}
       {sheet === 'tour' ? <TourSheet remindOnly onClose={() => { close(); update(d => { d.tour = TOUR; }); }}
         onBusiness={() => { update(d => { d.tour = TOUR; }); setSheet('business'); }}
         onJoined={k => { if (k === 'studio') setStudioTick(n => n + 1); else if (k === 'coach') coachSync(); }} /> : null}

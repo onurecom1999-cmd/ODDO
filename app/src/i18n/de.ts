@@ -2032,6 +2032,22 @@ export const de = {
   "guide.p.strength": "Kraft",
   "guide.p.food": "Ernährung",
   "guide.p.discipline": "Disziplin",
+  "guide.badge.first": "1. Reel gratis, dann Pro",
+  "guide.badge.pro": "Pro",
+  "guide.badge.yours": "In deinem Paket",
+  "guide.p.kg": "−3,2 kg",
+  "guide.future.t": "Du in 6 Wochen",
+  "guide.future.s": "Ein Foto von heute, und ODDO zeigt dir, wie du aussiehst, wenn du sechs Wochen so weitermachst wie jetzt. Berechnet aus deinem echten Essen und Training.",
+  "guide.future.where": "Heute, sobald du 2 Mahlzeiten eingetragen hast",
+  "guide.pro.t": "Hol alles raus",
+  "guide.pro.s": "Free bleibt für immer kostenlos. Pro gibt dir die Extras, die dich schneller ans Ziel bringen. Teste 7 Tage gratis, ohne Karte.",
+  "guide.pro.p1": "Dein 6-Wochen-Bild",
+  "guide.pro.p2": "Reels ohne Limit und ohne Logo, alle Vorlagen und Beats",
+  "guide.pro.p3": "Jeden Montag ein neuer Coach-Plan für dich",
+  "guide.pro.p4": "Deine Verläufe über 1, 3 und 6 Monate",
+  "guide.pro.p5": "25 Essensfotos am Tag statt 3",
+  "guide.pro.cta": "7 Tage Pro gratis ansehen",
+  "guide.pro.later": "Erst mal Free nutzen",
 };
 
 export type Key = keyof typeof de;
