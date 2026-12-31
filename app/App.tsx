@@ -36,6 +36,7 @@ import { StudioDemo } from './src/screens/StudioDemo';
 import { studioDemoMode } from './src/studioDemo';
 import { CardioSheet } from './src/sheets/Cardio';
 import { WatchSheet } from './src/sheets/Watch';
+import { ForecastSheet } from './src/sheets/Forecast';
 import { CreatorSheet } from './src/sheets/Creator';
 import { AccountSheet } from './src/sheets/Account';
 import { SignupGate } from './src/screens/SignupGate';
@@ -166,7 +167,7 @@ function Main() {
   };
   useEffect(() => {
     if (S.example) return;
-    if (!S.welcomed) { setSheet('welcome'); return; }
+    if (!S.guided) { setSheet('welcome'); return; }
     afterWelcome();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Perfect-day streaks worth sharing: the day card opens once for each, when no other sheet is open.
@@ -249,6 +250,7 @@ function Main() {
       {sheet === 'train' ? <TrainSheet onClose={close} /> : null}
       {sheet?.startsWith('cardio') && !sheet.endsWith(':live') ? <CardioSheet onClose={close} initialType={(sheet.split(':')[1] || 'run') as CardioType} onLive={type => setSheet(`cardio:${type}:live`)} onWatch={() => setSheet('watch')} /> : null}
       {sheet?.startsWith('cardio') && sheet.endsWith(':live') ? <LiveRecord onClose={close} onManual={type => setSheet(`cardio:${type}`)} type={(sheet.split(':')[1] || 'run') as CardioType} /> : null}
+      {sheet === 'forecast' ? <ForecastSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'watch' ? <WatchSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'reward' ? <RewardSheet onClose={() => { close(); askReview(); }} /> : null}
       {sheet?.startsWith('settings') ? <SettingsSheet initial={sheet.split(':')[1] as SettingsPage | undefined} onClose={close} onOpen={open} /> : null}
@@ -260,7 +262,7 @@ function Main() {
       {sheet === 'fast' ? <FastSheet onClose={close} /> : null}
       {sheet === 'recipes' ? <RecipesSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
-      {sheet === 'welcome' ? <WelcomeSheet onClose={() => { update(d => { d.welcomed = true; }); afterWelcome(); }} onBody={() => { update(d => { d.welcomed = true; }); setSheet('body'); }} /> : null}
+      {sheet === 'welcome' ? <WelcomeSheet onClose={() => { update(d => { d.welcomed = true; d.guided = true; }); afterWelcome(); }} onBody={() => { update(d => { d.welcomed = true; d.guided = true; }); setSheet('body'); }} onPro={() => { update(d => { d.welcomed = true; d.guided = true; }); setSheet('pro'); }} /> : null}
       {sheet === 'tour' ? <TourSheet remindOnly onClose={() => { close(); update(d => { d.tour = TOUR; }); }}
         onBusiness={() => { update(d => { d.tour = TOUR; }); setSheet('business'); }}
         onJoined={k => { if (k === 'studio') setStudioTick(n => n + 1); else if (k === 'coach') coachSync(); }} /> : null}
