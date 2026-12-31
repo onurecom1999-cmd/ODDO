@@ -27,7 +27,7 @@ const paceOf = (secs: number, km: number) => {
 };
 
 // Full-screen recording like Strava: map on top, the numbers that matter below, big buttons.
-export function LiveRecord({ type, onClose }: { type: CardioType; onClose: () => void }) {
+export function LiveRecord({ type, onClose, onManual }: { type: CardioType; onClose: () => void; onManual?: (type: CardioType) => void }) {
   const { S, update } = useApp();
   const toast = useToast();
   const insets = useSafeAreaInsets();
@@ -119,6 +119,7 @@ export function LiveRecord({ type, onClose }: { type: CardioType; onClose: () =>
               <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, paddingTop: insets.top + 32, gap: 10 }}>
                 <Text style={{ fontFamily: fonts.display, fontSize: 28, color: colors.text, textTransform: 'uppercase', textAlign: 'center' }}>{status === 'denied' ? t('live.gpsDenied') : t('live.gpsSearch')}</Text>
                 <Text style={{ fontFamily: fonts.medium, color: colors.muted, textAlign: 'center', lineHeight: 21 }}>{status === 'denied' ? t('live.deniedHelp') : t('live.searchHelp')}</Text>
+                {status === 'denied' && onManual ? <LinkButton label={t('act.manual')} onPress={() => onManual(type)} style={{ marginTop: 8 }} /> : null}
               </View>
             )}
             <Row style={{ position: 'absolute', top: insets.top + 12, left: 16, right: 16, justifyContent: 'space-between' }}>

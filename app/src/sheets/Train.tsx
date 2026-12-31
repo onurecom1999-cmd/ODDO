@@ -69,7 +69,8 @@ export function TrainSheet({ onClose }: { onClose: () => void }) {
       if (v > 0) toast(best && v > best.v ? `${t('rank.pr')} ${rankLine(S, sk, v)}.` : `${rankLine(S, sk, v)}.`);
     }
     update(d => { dayLog(d).sets[k] = cur; });
-    setRestEnd(cur.done ? Date.now() + restFor * 1000 : null);
+    // No rest timer after the very last set: then it is time to finish.
+    setRestEnd(cur.done && done + 1 < total ? Date.now() + restFor * 1000 : null);
   };
 
   const finish = () => {

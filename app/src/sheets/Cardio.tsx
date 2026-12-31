@@ -32,8 +32,8 @@ export function CardioSheet({ onClose, initialType = 'run', onLive, onWatch }: {
   return (
     <Sheet visible title={t('cardio.title')} onClose={onClose}>
       <Stack gap={16}>
-        <Chips>{TYPES.map(x => <Chip key={x} label={t(`cardio.${x}` as Key)} on={type === x} onPress={() => setType(x)} />)}</Chips>
-        <Button variant="ghost" label={t('cardio.gpsStart')} onPress={() => onLive(type)} />
+        <Row style={{ gap: 6 }}>{TYPES.map(x => <Chip key={x} label={t(`cardio.${x}` as Key)} on={type === x} onPress={() => setType(x)} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }} />)}</Row>
+        {type === 'swim' ? null : <Button variant="ghost" label={t('cardio.gpsStart')} onPress={() => onLive(type)} />}
         <Button variant="ghost" label={t('watch.cta')} onPress={onWatch} />
         <Row style={{ gap: 12 }}>
           <Field label={t('cardio.km')} value={km} onChangeText={setKm} keyboardType="decimal-pad" placeholder="5" />

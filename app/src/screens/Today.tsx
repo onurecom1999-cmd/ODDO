@@ -214,11 +214,11 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
       {/* From the first ticked item on, or from day 2: so the first minutes stay about the plan. */}
       {S.example || (score.done === 0 && dayNumber(S, key) <= 1) ? null : <InstallCard saved={saved} />}
 
-      <Row style={{ gap: 10 }}>
+      <Row style={{ gap: 8 }}>
         {quick.map(q => (
-          <Pressable key={q.icon} accessibilityRole="button" onPress={q.go} style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 14, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
+          <Pressable key={q.icon} accessibilityRole="button" onPress={q.go} style={{ flex: 1, alignItems: 'center', gap: 8, paddingVertical: 14, paddingHorizontal: 2, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line }}>
             <Icon name={q.icon} size={26} color={colors.accent} />
-            <Text numberOfLines={1} style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.text }}>{q.label}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75} style={{ fontFamily: fonts.bold, fontSize: q.label.length > 8 ? 11 : 12, color: colors.text }}>{q.label}</Text>
           </Pressable>
         ))}
       </Row>

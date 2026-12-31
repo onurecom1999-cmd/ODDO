@@ -71,7 +71,8 @@ export function CheckRow({ done, title, sub, go, onPress, first }: { done: boole
 
 export function Field({ label, style, ...props }: TextInputProps & { label?: string; style?: StyleProp<ViewStyle> }) {
   return (
-    <View style={[{ gap: 6, flex: 1 }, style]}>
+    // Basis auto: in a column a field keeps its height (flex: 1 let it shrink under the next one); in a row fields share the width.
+    <View style={[{ gap: 6, flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 }, style]}>
       {label ? <Text style={s.fieldLabel}>{label}</Text> : null}
       <TextInput placeholderTextColor={colors.dim} {...props} style={[s.input, props.multiline && { minHeight: 140, textAlignVertical: 'top' }]} />
     </View>
@@ -93,7 +94,7 @@ export function Sheet({ visible, title, onClose, children, footer }: { visible: 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose} transparent={false}>
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + (Platform.OS === 'web' ? 120 : 40) }} keyboardShouldPersistTaps="handled">
+        <ScrollView contentContainerStyle={{ paddingTop: insets.top + 14, paddingBottom: insets.bottom + (Platform.OS === 'web' ? 120 : 40) + (footer ? 110 : 0) }} keyboardShouldPersistTaps="handled">
           <View style={[s.column, { gap: 16 }]}>
             <Row style={{ justifyContent: 'space-between' }}>
               <Eyebrow>{title}</Eyebrow>
@@ -140,7 +141,7 @@ export function ToastHost() {
   const insets = useSafeAreaInsets();
   if (!msg) return null;
   return (
-    <View pointerEvents="none" style={[s.toastWrap, { bottom: insets.bottom + 96 }]}>
+    <View pointerEvents="none" style={[s.toastWrap, { top: insets.top + 10 }]}>
       <View style={s.toast}><Text style={s.toastText}>{msg}</Text></View>
     </View>
   );
