@@ -58,6 +58,7 @@ export type AppState = {
   tour?: number;
   // Set once the person saw the welcome screen after their first sign-in.
   welcomed?: boolean;
+  guided?: boolean; // saw the step-by-step intro (also shown once to people who only saw the old welcome)
   // Reels: who they make reels for, how many they finished, the Monday of the week of their last free reel,
   // and (Ultimate) their own logo as a small PNG data URL.
   reels?: { for?: 'me' | 'studio' | 'coach'; made?: number; week?: string; logo?: string };

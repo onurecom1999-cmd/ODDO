@@ -166,7 +166,7 @@ function Main() {
   };
   useEffect(() => {
     if (S.example) return;
-    if (!S.welcomed) { setSheet('welcome'); return; }
+    if (!S.guided) { setSheet('welcome'); return; }
     afterWelcome();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // Perfect-day streaks worth sharing: the day card opens once for each, when no other sheet is open.
@@ -260,7 +260,7 @@ function Main() {
       {sheet === 'fast' ? <FastSheet onClose={close} /> : null}
       {sheet === 'recipes' ? <RecipesSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'cplan' ? <CoachPlanSheet onClose={close} /> : null}
-      {sheet === 'welcome' ? <WelcomeSheet onClose={() => { update(d => { d.welcomed = true; }); afterWelcome(); }} onBody={() => { update(d => { d.welcomed = true; }); setSheet('body'); }} /> : null}
+      {sheet === 'welcome' ? <WelcomeSheet onClose={() => { update(d => { d.welcomed = true; d.guided = true; }); afterWelcome(); }} onBody={() => { update(d => { d.welcomed = true; d.guided = true; }); setSheet('body'); }} /> : null}
       {sheet === 'tour' ? <TourSheet remindOnly onClose={() => { close(); update(d => { d.tour = TOUR; }); }}
         onBusiness={() => { update(d => { d.tour = TOUR; }); setSheet('business'); }}
         onJoined={k => { if (k === 'studio') setStudioTick(n => n + 1); else if (k === 'coach') coachSync(); }} /> : null}
