@@ -1,3 +1,4 @@
+import { forecastThisWeek } from '../logic/forecast';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { fmt, Key, LOCALE, getLang, t } from '../i18n';
@@ -141,6 +142,17 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
             <Text style={{ fontFamily: fonts.heavy, fontSize: 20, color: colors.text }}>{t('cplan.cardTitle')}</Text>
             <Small>{t('cplan.cardSub')}</Small>
             <Text style={{ fontFamily: fonts.heavy, fontSize: 15, color: colors.accent, marginTop: 4 }}>{t('cplan.open')} →</Text>
+          </Card>
+        </Pressable>
+      ) : null}
+
+      {st.l.meals.length >= 2 && !S.example && !forecastThisWeek(S) ? (
+        <Pressable accessibilityRole="button" onPress={() => onOpen('forecast')}>
+          <Card style={{ gap: 6, borderColor: colors.accent }}>
+            <Eyebrow>{t('fc.eyebrow')}{tier === 'free' ? ' · Pro' : ''}</Eyebrow>
+            <Text style={{ fontFamily: fonts.heavy, fontSize: 20, color: colors.text }}>{t('fc.cardTitle')}</Text>
+            <Small>{t('fc.cardSub')}</Small>
+            <Text style={{ fontFamily: fonts.heavy, fontSize: 15, color: colors.accent, marginTop: 4 }}>{t('fc.cardCta')} →</Text>
           </Card>
         </Pressable>
       ) : null}
