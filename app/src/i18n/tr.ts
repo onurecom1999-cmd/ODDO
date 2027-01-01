@@ -765,6 +765,7 @@ export const tr: Record<Key, string> = {
   'watch.trainDone': 'Antrenman tamam (spor saati)',
   'watch.trainDoneSub': 'Saatindeki kaloriler sayılır',
   'watch.todayLink': 'Saatinle mi antrenman yaptın? Fotoğrafla ekle',
+  'watch.manual': 'Fotoğrafsız kendin gir',
   'creator.title': 'Creator stüdyosu',
   'creator.lead': 'Bugünkü spor videon için çekim planın: kanca, çekimler, B-roll, ekran yazısı, açıklama ve müzik. Hepsi tek başına telefonla çekilebilir.',
   'creator.styleLabel': 'Tarz',

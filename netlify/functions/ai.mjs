@@ -166,7 +166,7 @@ export default async (req, context) => {
 async function handle(req, context) {
   if (req.method === 'GET' && new URL(req.url).searchParams.has('check')) return check();
   if (req.method !== 'POST') return json(405, { error: 'method' });
-  if (!process.env.ANTHROPIC_API_KEY) return json(503, { error: 'unavailable' });
+  if (!process.env.ANTHROPIC_API_KEY) return json(503, { error: 'unavailable', reason: 'no_key' });
   let b;
   try { b = await req.json(); } catch { return json(400, { error: 'bad_json' }); }
   const task = b?.task;
@@ -189,14 +189,16 @@ async function handle(req, context) {
       body: JSON.stringify({ model: MODEL, max_tokens: task === 'plan' ? 4000 : task === 'creator' || task === 'template' || task === 'fridge' || task === 'reelcut' ? 2000 : 1200, messages: [{ role: 'user', content }] }),
     });
   } catch {
-    return json(503, { error: 'unavailable' });
+    return json(503, { error: 'unavailable', reason: 'network' });
   }
   if (!res.ok) {
     // Logged for the Netlify function log (never the key): shows e.g. a wrong key, no credit left or a bad request.
     let detail = ''; try { const e = await res.json(); detail = `${e?.error?.type || ''}: ${e?.error?.message || ''}`; } catch {}
     console.error(`anthropic ${res.status} task=${task} model=${MODEL} ${detail}`.slice(0, 500));
     // Overloaded, no credit, wrong or missing key: the service is not usable right now, not the person's photo.
-    if (res.status === 429 || res.status >= 500 || res.status === 401 || res.status === 403 || /credit|billing/i.test(detail)) return json(503, { error: 'unavailable' });
+    // The reason (never the key) shows in the browser's network tab, so a broken setup can be told apart from a busy service.
+    const reason = /credit|billing/i.test(detail) ? 'no_credit' : res.status === 401 || res.status === 403 ? 'bad_key' : res.status === 429 ? 'rate_limited' : res.status >= 500 ? 'anthropic_down' : '';
+    if (reason) return json(503, { error: 'unavailable', reason, status: res.status });
     return json(502, { error: 'failed' });
   }
   const out = await res.json();
