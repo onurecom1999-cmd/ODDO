@@ -382,7 +382,7 @@ export const tr: Record<Key, string> = {
   'cardio.resume': 'Devam',
   'cardio.stop': 'Bitir',
   'cardio.gpsDenied': 'Canlı kayıt için konum izni gerekiyor. Mesafe ve süreyi kendin gir.',
-  'cardio.gpsNote': 'Kayıt sırasında uygulamayı açık tut. Rotan bu cihazda kalır.',
+  'cardio.gpsNote': 'Kayıt sırasında uygulamayı açık tut. Otomatik paylaşım açıksa takipçilerin koşuyu sonra görür, rotanın başı ve sonu gizli kalır.',
   'today.cardioDone': '{km} km · {min} dk',
   // week, progress, strength
   'week.title': 'Haftan',
@@ -874,7 +874,7 @@ export const tr: Record<Key, string> = {
   'live.discardAsk': 'Kayıt silinsin mi? Kaydedilmeyecek.',
   'live.discardYes': 'Sil',
   'live.tooShort': 'Henüz mesafe kaydedilmedi.',
-  'live.keepOpen': 'Kayıt sırasında ODDO\'yu açık tut, ekran açık kalır. Rotan bu cihazda kalır.',
+  'live.keepOpen': 'Kayıt sırasında ODDO\'yu açık tut, ekran açık kalır. Otomatik paylaşım açıksa seni takip eden herkes koşuyu sonra görür. Rotanın başı ve sonu gizli kalır.',
   'live.ready': 'Hazır mısın?',
   'live.readyGood': 'GPS hazır. Sporunu seç ve START\'a bas, süre başlasın.',
   'live.readyWait': 'Sporunu seç. Süre sadece START\'a bastığında başlar. En iyisi üstte „GPS iyi“ yazana kadar bekle.',
