@@ -1691,20 +1691,27 @@ returns table (user_id uuid, name text, level int, streak int, why text, avatar 
   from profiles p
   where auth.uid() is not null and p.id <> auth.uid() and not public.blocked_either(p.id)
     and not exists (select 1 from follows where follower = auth.uid() and followee = p.id)
+    -- Left-over guest profiles (someone started without an account, then logged in to an old one) never show up.
+    and exists (select 1 from auth.users u where u.id = p.id and not coalesce(u.is_anonymous, false))
     and case when coalesce(trim(p_q), '') = '' then
       exists (select 1 from follows where follower = p.id and followee = auth.uid())
       or exists (select 1 from group_members a join group_members b on a.group_id = b.group_id where a.user_id = auth.uid() and b.user_id = p.id)
       or public.same_studio(p.id)
+      -- New people know nobody yet: then active people who show up on leaderboards, same language first.
+      or (p.boards and p.today_date >= current_date - 14)
     else char_length(trim(p_q)) >= 2 and p.name ilike '%' || replace(replace(trim(p_q), '%', ''), '_', '') || '%' end
-  order by (exists (select 1 from follows where follower = p.id and followee = auth.uid())) desc, p.streak desc
+  order by (exists (select 1 from follows where follower = p.id and followee = auth.uid())) desc,
+    (public.same_studio(p.id) or exists (select 1 from group_members a join group_members b on a.group_id = b.group_id where a.user_id = auth.uid() and b.user_id = p.id)) desc,
+    (p.lang = (select lang from profiles where id = auth.uid())) desc, p.streak desc, p.today_date desc nulls last
   limit 20
 $$;
 
 -- What happened around you: respect and comments on your posts, new followers. Newest first.
 drop function if exists public.my_alerts();
 create or replace function public.my_alerts()
-returns table (kind text, user_id uuid, name text, post_id uuid, body text, at timestamptz, avatar text) language sql stable security definer set search_path = public as $$
-  select a.kind, a.user_id, a.name, a.post_id, a.body, a.at, pa.avatar from (
+returns table (kind text, user_id uuid, name text, post_id uuid, body text, at timestamptz, avatar text, i_follow boolean) language sql stable security definer set search_path = public as $$
+  select a.kind, a.user_id, a.name, a.post_id, a.body, a.at, pa.avatar,
+    exists (select 1 from follows x where x.follower = auth.uid() and x.followee = a.user_id) from (
     select 'like', l.user_id, coalesce(nullif(pr.name, ''), '…'), l.post_id, null::text, l.created_at
       from likes l join posts p on p.id = l.post_id join profiles pr on pr.id = l.user_id
       where p.user_id = auth.uid() and l.user_id <> auth.uid() and not public.blocked_either(l.user_id)
@@ -1798,5 +1805,66 @@ create or replace function public.dm_unread() returns bigint
 language sql stable security definer set search_path = public as $$
   select count(*) from dms where receiver = auth.uid() and read_at is null and not public.blocked_either(sender)
 $$;
-revoke execute on function public.dm_threads(), public.dm_read(uuid), public.dm_unread() from public, anon;
-grant execute on function public.dm_threads(), public.dm_read(uuid), public.dm_unread() to authenticated;
+-- Friends you can write to (follow each other or share a group), for "new message" in the inbox.
+create or replace function public.dm_friends()
+returns table (user_id uuid, name text, avatar text)
+language sql stable security definer set search_path = public as $$
+  select p.id, coalesce(nullif(p.name, ''), '…'), p.avatar from profiles p
+  where auth.uid() is not null and p.id <> auth.uid() and public.is_close(p.id) and not public.blocked_either(p.id)
+  order by p.streak desc limit 50
+$$;
+revoke execute on function public.dm_threads(), public.dm_read(uuid), public.dm_unread(), public.dm_friends() from public, anon;
+grant execute on function public.dm_threads(), public.dm_read(uuid), public.dm_unread(), public.dm_friends() to authenticated;
+
+-- ---------- push notifications (2027-01) ----------
+-- Like Strava's kudos: a push when someone gives respect, comments, follows or writes. Phone app only.
+-- Tokens come from the app (save_push_token); the Netlify function "push" sends every two minutes with the service key.
+create table if not exists public.push_tokens (
+  token text primary key check (char_length(token) <= 200),
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  updated_at timestamptz not null default now()
+);
+alter table public.push_tokens enable row level security;
+create or replace function public.save_push_token(p_token text) returns void
+language sql security definer set search_path = public as $$
+  insert into push_tokens (token, user_id) select p_token, auth.uid()
+  where auth.uid() is not null and p_token like 'ExponentPushToken[%'
+  on conflict (token) do update set user_id = excluded.user_id, updated_at = now()
+$$;
+create or replace function public.drop_push_token(p_token text) returns void
+language sql security definer set search_path = public as $$
+  delete from push_tokens where token = p_token and user_id = auth.uid()
+$$;
+revoke execute on function public.save_push_token(text), public.drop_push_token(text) from public, anon;
+grant execute on function public.save_push_token(text), public.drop_push_token(text) to authenticated;
+
+create table if not exists public.push_state (id int primary key default 1 check (id = 1), last timestamptz not null default now());
+alter table public.push_state enable row level security;
+insert into public.push_state (id) values (1) on conflict do nothing;
+
+-- What happened between two moments, for people with a phone token. Only the service role may call it.
+create or replace function public.push_queue(p_since timestamptz, p_until timestamptz)
+returns table (receiver uuid, kind text, actor text, body text, lang text, tokens text[])
+language sql stable security definer set search_path = public as $$
+  select e.receiver, e.kind, e.actor, e.body, coalesce(r.lang, 'de'), array(select t.token from push_tokens t where t.user_id = e.receiver)
+  from (
+    select p.user_id as receiver, 'like' as kind, coalesce(nullif(a.name, ''), '…') as actor, null::text as body, l.created_at as at, l.user_id as actor_id
+      from likes l join posts p on p.id = l.post_id join profiles a on a.id = l.user_id where l.user_id <> p.user_id
+    union all
+    select p.user_id, 'comment', coalesce(nullif(a.name, ''), '…'), left(c.body, 100), c.created_at, c.user_id
+      from comments c join posts p on p.id = c.post_id join profiles a on a.id = c.user_id where c.user_id <> p.user_id
+    union all
+    select f.followee, 'follow', coalesce(nullif(a.name, ''), '…'), null, f.created_at, f.follower
+      from follows f join profiles a on a.id = f.follower
+    union all
+    select d.receiver, 'dm', coalesce(nullif(a.name, ''), '…'), left(d.body, 100), d.created_at, d.sender
+      from dms d join profiles a on a.id = d.sender
+  ) e join profiles r on r.id = e.receiver
+  where e.at > p_since and e.at <= p_until
+    and exists (select 1 from push_tokens t where t.user_id = e.receiver)
+    and not exists (select 1 from blocks b where (b.blocker = e.receiver and b.blocked = e.actor_id) or (b.blocker = e.actor_id and b.blocked = e.receiver))
+  order by e.at
+$$;
+revoke execute on function public.push_queue(timestamptz, timestamptz) from public, anon, authenticated;
+grant execute on function public.push_queue(timestamptz, timestamptz) to service_role;
+grant select, update, delete on public.push_state, public.push_tokens to service_role;

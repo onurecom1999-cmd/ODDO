@@ -4,7 +4,8 @@ import { AiError, readWatch, WatchWorkout } from '../ai';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
 import { addDays, cardioKcal, countsAsTraining, dayKey, DISTANCE, fromKey, isTrainingDay, minutesKcal } from '../logic/day';
 import { bodyWeight } from '../logic/strength';
-import type { CardioType } from '../logic/types';
+import type { Cardio, CardioType } from '../logic/types';
+import { RunShare, setRunPhoto } from '../ui/RunShare';
 import { pickPhoto, Picked, shrink } from '../media';
 import { dayLog, useApp } from '../state';
 import { colors } from '../theme';
@@ -43,6 +44,7 @@ export function WatchSheet({ onClose, onPro, type }: { onClose: () => void; onPr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [w, setW] = useState<WatchWorkout | null>(null);
+  const [saved, setSaved] = useState<Cardio | null>(null);
   const [f, setF] = useState({ type: (type || 'gym') as CardioType, min: '', km: '', kcal: '', day: dayKey() });
 
   const today = dayKey();
@@ -85,16 +87,19 @@ export function WatchSheet({ onClose, onPro, type }: { onClose: () => void; onPr
     const log = S.log[f.day];
     if (log?.cardio.some(c => c.watch && c.min === min && c.kcal === kcal)) { toast(t('watch.dupe')); return; }
     const at = w?.start && f.day === (w.date || today) ? new Date(`${f.day}T${w.start.padStart(5, '0')}:00`) : f.day === today ? new Date() : fromKey(f.day);
+    const entry: Cardio = { at: at.toISOString(), type: f.type, km, min, kcal, watch: true, ...(w?.name ? { name: w.name } : {}), ...(w?.hr ? { hr: w.hr } : {}) };
     update(d => {
       const l = dayLog(d, f.day);
-      l.cardio.push({ at: at.toISOString(), type: f.type, km, min, kcal, watch: true, ...(w?.name ? { name: w.name } : {}), ...(w?.hr ? { hr: w.hr } : {}) });
+      l.cardio.push(entry);
       l.walk = true;
     });
-    onClose();
+    // A run, ride or walk with km goes straight to the story image, like after a live run.
+    if (km) setSaved(entry); else onClose();
     const n = Math.round(kcal / 2 / 10) * 10;
     toast(training && f.day === today ? t('watch.savedTrain', { n }) : f.day === today ? t('cardio.saved', { n }) : t('watch.savedDay', { day: dayLabel(f.day) }));
   };
 
+  if (saved) return <RunShare c={saved} saved onClose={onClose} onPhoto={img => update(d => setRunPhoto(d, saved, img))} />;
   return (
     <Sheet visible title={t('watch.title')} onClose={onClose}>
       {!w && !loading ? (

@@ -4,12 +4,14 @@ import { Image, Platform, Text, View, ViewInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import Svg, { Polyline } from 'react-native-svg';
 import { hideEnds } from '../gps';
+import { pickPhoto, shrink } from '../media';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
 import { cardioName, pace } from '../logic/day';
-import type { Cardio } from '../logic/types';
+import type { AppState, Cardio } from '../logic/types';
 import { SITE_HOST } from '../site';
 import { colors, fonts } from '../theme';
-import { Button, Chip, Row, Sheet, Small, Stack, useToast } from './kit';
+import { Wordmark } from './Brand';
+import { Button, Chip, LinkButton, Row, Sheet, Small, Stack, useToast } from './kit';
 import { px, py, RouteMap } from './RouteMap';
 import { runImage } from './runImage';
 import { centreTop, LOGO_TOP, ROUTE_BOX_CENTRED, ROW, RunShareData, RunStyle, SH, SW, Stat } from './runShareData';
@@ -33,17 +35,34 @@ export function shareData(c: Cardio): RunShareData {
   return { route: hideEnds(c.route || []), kicker: up(`${cardioName(c)} · ${when}`), stats, img: c.img, host: SITE_HOST };
 }
 
+// Keeps a photo picked on the share screen with the saved run (found by its start time).
+export function setRunPhoto(d: AppState, run: Cardio, img: string) {
+  for (const l of Object.values(d.log)) { const c = l.cardio.find(x => x.at && x.at === run.at); if (c) { c.img = img; return; } }
+}
+
 // After a run (and from the activity): the story image in three looks, shared to Instagram, TikTok, WhatsApp …
-export function RunShare({ c, onClose, saved }: { c: Cardio; onClose: () => void; saved?: boolean }) {
+export function RunShare({ c, onClose, saved, onPhoto }: { c: Cardio; onClose: () => void; saved?: boolean; onPhoto?: (img: string) => void }) {
   const toast = useToast();
-  const d = shareData(c);
-  const styles: RunStyle[] = [...(d.route.length > 1 ? ['map' as const] : []), 'clean', ...(d.img ? ['photo' as const] : [])];
-  const [style, setStyle] = useState<RunStyle>(d.img ? 'photo' : styles[0]);
+  // A photo picked here is kept sharp (full story height) for the image; the run itself keeps a small copy.
+  const [img, setImg] = useState(c.img);
+  const d = shareData({ ...c, img });
+  // The photo look is always offered: without a photo yet, tapping it opens the picker, like Strava's "add photo".
+  const styles: RunStyle[] = [...(img ? ['photo' as const] : []), ...(d.route.length > 1 ? ['map' as const] : []), 'clean', ...(img ? [] : ['photo' as const])];
+  const [style, setStyle] = useState<RunStyle>(img ? 'photo' : styles[0]);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState('');
   const [w, setW] = useState(0);
   const ref = useRef<ViewInstance>(null);
   const web = Platform.OS === 'web';
+  const pick = async () => {
+    try {
+      const p = await pickPhoto('library');
+      if (!p) return;
+      const big = await shrink(p, 1920, 0.85);
+      setImg(big); setStyle('photo');
+      if (onPhoto) onPhoto(await shrink(p, 720, 0.7));
+    } catch { toast(t('reward.failed')); }
+  };
 
   // On the web the preview is the real image, drawn the same way as the one that gets shared.
   useEffect(() => {
@@ -52,7 +71,7 @@ export function RunShare({ c, onClose, saved }: { c: Cardio; onClose: () => void
     setPreview('');
     runImage(d, style).then(b => { if (b && live) { url = URL.createObjectURL(b); setPreview(url); } });
     return () => { live = false; if (url) setTimeout(() => URL.revokeObjectURL(url), 1000); };
-  }, [style]);
+  }, [style, img]);
 
   const share = async () => {
     setBusy(true);
@@ -83,7 +102,7 @@ export function RunShare({ c, onClose, saved }: { c: Cardio; onClose: () => void
     <Sheet visible title={saved ? t('share.saved') : t('share.title')} onClose={onClose}>
       <Stack gap={16}>
         {saved ? <Small style={{ textAlign: 'center' }}>{t('share.savedSub')}</Small> : null}
-        <Row style={{ gap: 6 }}>{styles.map(x => <Chip key={x} label={t(`share.${x}` as Key)} on={style === x} onPress={() => setStyle(x)} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }} />)}</Row>
+        <Row style={{ gap: 6 }}>{styles.map(x => <Chip key={x} label={x === 'photo' && !img ? t('share.addPhoto') : t(`share.${x}` as Key)} on={style === x} onPress={() => (x === 'photo' && !img ? pick() : setStyle(x))} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }} />)}</Row>
         <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ alignItems: 'center' }}>
           {pw ? (
             // Checkerboard behind the transparent look, so you can see what is see-through.
@@ -95,6 +114,7 @@ export function RunShare({ c, onClose, saved }: { c: Cardio; onClose: () => void
           ) : null}
         </View>
         {style === 'clean' ? <Small style={{ textAlign: 'center' }}>{t('share.cleanHint')}</Small> : null}
+        {style === 'photo' && img ? <LinkButton label={t('run.photoChange')} onPress={pick} style={{ alignSelf: 'center' }} /> : null}
         <Button label={busy ? '…' : t('share.cta')} onPress={share} disabled={busy} />
       </Stack>
     </Sheet>
@@ -125,7 +145,7 @@ function Story({ d, style, w }: { d: RunShareData; style: RunStyle; w: number })
       {s.value}{s.unit ? <Text style={{ fontFamily: fonts.bold, fontSize: size * 0.36 * k, color: colors.text }}> {s.unit}</Text> : null}
     </Text>
   );
-  const Logo = ({ size }: { size: number }) => <Text style={[sh, { fontFamily: fonts.display, fontSize: size * k, color: colors.text }]}>ODD<Text style={{ color: colors.accent }}>O</Text></Text>;
+  const Logo = ({ size }: { size: number }) => <Wordmark height={size * 0.9 * k} />;
   return (
     <View style={{ width: w, height: h }}>
       {style === 'map' ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1150 * k }}><RouteMap points={d.route} height={1150 * k} round={0} /></View> : null}

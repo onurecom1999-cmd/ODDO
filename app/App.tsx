@@ -51,6 +51,7 @@ import { StatsSheet } from './src/sheets/Stats';
 import { ChatSheet as DmSheet, MessagesSheet, ProfileSheet, SocialSettingsSheet } from './src/sheets/Social';
 import { UserPosts } from './src/screens/Community';
 import { useAutoShare } from './src/social';
+import { usePushTaps } from './src/push';
 import { LevelSheet, LevelUpSheet } from './src/sheets/Level';
 import { levelInfo } from './src/logic/level';
 import { BodySheet } from './src/sheets/Body';
@@ -212,6 +213,8 @@ function Main() {
   // Workouts, runs and medals go to friends by themselves (can be switched off in the feed).
   useAutoShare();
   const go = (next: Tab) => { setTab(next); scroll.current?.scrollTo({ y: 0, animated: false }); };
+  // A tapped push (respect, comment, follower, message) opens the community, messages straight away.
+  usePushTaps(kind => { go('community'); if (kind === 'dm') setSheet('dm'); });
   return (
     <View style={{ flex: 1 }}>
       <Screen scrollRef={scroll}>

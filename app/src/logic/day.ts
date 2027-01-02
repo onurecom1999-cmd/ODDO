@@ -47,10 +47,17 @@ export function minutesKcal(type: CardioType, min: number, weight: number) { ret
 export function cardioKcal(type: CardioType, km: number, weight: number) { return Math.round(weight * km * CARDIO[type].f); }
 // Like training, only half of the estimated cardio burn counts toward the budget.
 export function cardioBonus(l: DayLog) { return Math.round(l.cardio.reduce((a, c) => a + c.kcal, 0) / 2 / 10) * 10; }
-export function pace(c: Pick<Cardio, 'type' | 'km' | 'min'>) {
-  if (!c.km || !c.min) return null;
-  if (CARDIO[c.type].pace) { const p = c.min / c.km; let m = Math.floor(p), s = Math.round((p - m) * 60); if (s === 60) { m++; s = 0; } return { value: `${m}:${String(s).padStart(2, '0')}`, unit: 'min/km' }; }
-  return { value: fmt1(c.km / (c.min / 60)), unit: 'km/h' };
+// Duration as people read it: exact m:ss for live recordings, else rounded minutes.
+export function duration(c: Pick<Cardio, 'min'> & { sec?: number }) {
+  if (c.sec) { const h = Math.floor(c.sec / 3600), m = Math.floor((c.sec % 3600) / 60), s = Math.round(c.sec % 60); return h ? `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')} h` : `${m}:${String(s).padStart(2, '0')} min`; }
+  return c.min >= 60 ? `${Math.floor(c.min / 60)}:${String(Math.round(c.min % 60)).padStart(2, '0')} h` : `${Math.round(c.min)} min`;
+}
+// Uses the exact seconds of a live recording when there are any, so the list, feed and share image match the finish screen.
+export function pace(c: Pick<Cardio, 'type' | 'km' | 'min'> & { sec?: number }) {
+  const min = c.sec ? c.sec / 60 : c.min;
+  if (!c.km || !min) return null;
+  if (CARDIO[c.type].pace) { const p = min / c.km; let m = Math.floor(p), s = Math.round((p - m) * 60); if (s === 60) { m++; s = 0; } return { value: `${m}:${String(s).padStart(2, '0')}`, unit: 'min/km' }; }
+  return { value: fmt1(c.km / (min / 60)), unit: 'km/h' };
 }
 
 export function routineState(l: DayLog, r: Routine) { return { done: !!l.routines[r.id], steps: l.rsteps[r.id] || [] }; }
