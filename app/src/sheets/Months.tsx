@@ -60,7 +60,7 @@ function Goal({ id, on, onJoin }: { id: GoalId; on: boolean; onJoin: () => void 
             <Row style={{ gap: 6, flexWrap: 'wrap' }}>
               {rows.slice(0, 5).map(r => (
                 <Row key={r.user_id} style={{ gap: 6, backgroundColor: colors.surface2, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 8 }}>
-                  <Avatar name={r.name} size={20} /><Small style={{ color: colors.text }}>{r.name} {g.unit === 'km' ? fmt(r.value, 1) : r.value}</Small>
+                  <Avatar name={r.name} size={20} url={r.avatar} /><Small style={{ color: colors.text }}>{r.name} {g.unit === 'km' ? fmt(r.value, 1) : r.value}</Small>
                 </Row>
               ))}
             </Row>

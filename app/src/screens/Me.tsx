@@ -9,6 +9,7 @@ import { Week } from './Week';
 import { Calendar } from './Calendar';
 import { LevelCard } from '../sheets/Level';
 import { TrophyCase } from '../sheets/Months';
+import { MeHeader } from '../sheets/Social';
 import { useApp } from '../state';
 
 type Part = 'progress' | 'cal' | 'week' | 'plan';
@@ -19,7 +20,7 @@ export function Me({ onOpen }: { onOpen: (sheet: string) => void }) {
   const { S } = useApp();
   return (
     <Stack gap={4}>
-      {S.example ? null : <View style={{ marginBottom: 12, gap: 12 }}><LevelCard onPress={() => onOpen('level')} /><TrophyCase onOpen={onOpen} /></View>}
+      {S.example ? null : <View style={{ marginBottom: 12, gap: 12 }}><MeHeader onOpen={onOpen} /><LevelCard onPress={() => onOpen('level')} /><TrophyCase onOpen={onOpen} /></View>}
       <View style={{ flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 999, padding: 4, borderWidth: 1, borderColor: colors.line, marginBottom: 6 }}>
         {(['progress', 'cal', 'week', 'plan'] as Part[]).map(k => (
           <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: part === k }} onPress={() => setPart(k)} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 999, backgroundColor: part === k ? colors.accent : 'transparent' }}>

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Pressable, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Switch, Text, View } from 'react-native';
 import * as C from '../community';
 import { getLang, Key, LOCALE, t } from '../i18n';
 import { trophyInfo } from '../logic/social';
+import { pickPhoto, shrink } from '../media';
 import { rankKey } from '../logic/level';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
@@ -19,7 +20,8 @@ export function ago(iso: string) {
   if (m < 60 * 24) return t('com.ago.h', { n: Math.round(m / 60) });
   return t('com.ago.d', { n: Math.round(m / 1440) });
 }
-export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
+export function Avatar({ name, size = 36, url }: { name: string; size?: number; url?: string | null }) {
+  if (url) return <Image source={{ uri: url }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.surface2 }} />;
   const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
   return (
     <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `hsl(${hue}, 70%, 70%)`, alignItems: 'center', justifyContent: 'center' }}>
@@ -53,7 +55,7 @@ export function FollowButton({ user, on, back, onChange }: { user: string; on: b
 }
 
 // ---------- a person ----------
-export function ProfileSheet({ user, onClose, renderPosts }: { user: string; onClose: () => void; renderPosts: (user: string) => React.ReactNode }) {
+export function ProfileSheet({ user, onClose, renderPosts, onMessage }: { user: string; onClose: () => void; renderPosts: (user: string) => React.ReactNode; onMessage?: (id: string, name: string) => void }) {
   const toast = useToast();
   const [p, setP] = useState<C.ProfileCard | null | undefined>(undefined);
   const [me, setMe] = useState<string | null>(null);
@@ -64,7 +66,7 @@ export function ProfileSheet({ user, onClose, renderPosts }: { user: string; onC
       {p === undefined ? <ActivityIndicator color={colors.accent} /> : p === null ? <Muted>{t('feed.noProfile')}</Muted> : (
         <Stack gap={18}>
           <Row style={{ gap: 14 }}>
-            <Avatar name={p.name} size={64} />
+            <Avatar name={p.name} size={72} url={p.avatar} />
             <View style={{ flex: 1, gap: 2 }}>
               <H2 style={{ fontSize: 26 }}>{p.id === me ? t('com.you') : p.name}</H2>
               <Small style={{ color: colors.accent }}>{rankName(p.level)}</Small>
@@ -77,7 +79,12 @@ export function ProfileSheet({ user, onClose, renderPosts }: { user: string; onC
             <Num v={p.following} l={t('feed.followingN')} />
             <Num v={p.trophies.length} l={t('feed.trophies')} />
           </Row>
-          {p.id !== me ? <FollowButton user={p.id} on={p.i_follow} back={p.follows_me} onChange={load} /> : null}
+          {p.id !== me ? (
+            <Row style={{ gap: 10 }}>
+              <View style={{ flex: 1 }}><FollowButton user={p.id} on={p.i_follow} back={p.follows_me} onChange={load} /></View>
+              {p.close && onMessage ? <View style={{ flex: 1 }}><Button small variant="ghost" label={t('dm.write')} onPress={() => onMessage(p.id, p.name)} /></View> : null}
+            </Row>
+          ) : null}
           {p.id !== me && p.i_follow && !p.follows_me ? <Small>{t('feed.oneWay')}</Small> : null}
           {p.trophies.length ? (
             <Stack gap={10}>
@@ -100,7 +107,7 @@ export function PersonRow({ p, onOpen, onFollow }: { p: C.Person; onOpen: (id: s
   return (
     <Row style={{ gap: 12, paddingVertical: 6 }}>
       <Pressable onPress={() => onOpen(p.user_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}>
-        <Avatar name={p.name} />
+        <Avatar name={p.name} url={p.avatar} />
         <View style={{ flex: 1 }}>
           <Bold>{p.name}</Bold>
           <Small>{[p.why && p.why !== 'other' ? t(`feed.why.${p.why}` as Key) : '', rankName(p.level)].filter(Boolean).join(' · ')}</Small>
@@ -141,7 +148,7 @@ export function LikersSheet({ post, onClose, onOpen }: { post: string; onClose: 
       <Stack gap={6}>
         {!list ? <ActivityIndicator color={colors.accent} /> : list.length ? list.map(p => (
           <Pressable key={p.user_id} onPress={() => onOpen(p.user_id)}>
-            <Row style={{ gap: 12, paddingVertical: 6 }}><Avatar name={p.name} /><View style={{ flex: 1 }}><Bold>{p.name}</Bold><Small>{rankName(p.level)}</Small></View></Row>
+            <Row style={{ gap: 12, paddingVertical: 6 }}><Avatar name={p.name} url={p.avatar} /><View style={{ flex: 1 }}><Bold>{p.name}</Bold><Small>{rankName(p.level)}</Small></View></Row>
           </Pressable>
         )) : <Muted>{t('feed.noRespect')}</Muted>}
       </Stack>
@@ -172,7 +179,7 @@ export function AlertsSheet({ list, onClose, onOpen }: { list: C.Alert[]; onClos
         {list.length ? list.map((a, i) => (
           <Pressable key={i} onPress={() => onOpen(a.user_id)}>
             <Row style={{ gap: 12, paddingVertical: 8, opacity: new Date(a.at).getTime() > seen ? 1 : 0.7 }}>
-              <Avatar name={a.name} size={32} />
+              <Avatar name={a.name} size={32} url={a.avatar} />
               <View style={{ flex: 1 }}>
                 <Text style={{ fontFamily: fonts.body, color: colors.text, fontSize: 15 }}><Text style={{ fontFamily: fonts.bold }}>{a.name}</Text> {t(`feed.al.${a.kind}` as Key)}{a.body ? `: „${a.body}“` : ''}</Text>
                 <Small>{ago(a.at)}</Small>
@@ -207,6 +214,116 @@ function Toggle({ title, sub, on, onChange }: { title: string; sub: string; on: 
       <Row style={{ gap: 12 }}>
         <View style={{ flex: 1, gap: 4 }}><Bold>{title}</Bold><Small>{sub}</Small></View>
         <Switch value={on} onValueChange={onChange} trackColor={{ true: colors.accent, false: colors.surface2 }} thumbColor={colors.text} />
+      </Row>
+    </Card>
+  );
+}
+
+// ---------- direct messages ----------
+export function MessagesSheet({ onClose, onChat }: { onClose: () => void; onChat: (id: string, name: string, avatar?: string | null) => void }) {
+  const [list, setList] = useState<C.DmThread[] | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { C.dmThreads().then(setList, e => setErr(errText(e))); }, []);
+  return (
+    <Sheet visible title={t('dm.title')} onClose={onClose}>
+      <Stack gap={4}>
+        {err ? <Muted>{err}</Muted> : !list ? <ActivityIndicator color={colors.accent} /> : list.length ? list.map(x => (
+          <Pressable key={x.user_id} onPress={() => onChat(x.user_id, x.name, x.avatar)}>
+            <Row style={{ gap: 12, paddingVertical: 10 }}>
+              <Avatar name={x.name} url={x.avatar} size={44} />
+              <View style={{ flex: 1 }}>
+                <Row style={{ justifyContent: 'space-between' }}><Bold>{x.name}</Bold><Small>{ago(x.at)}</Small></Row>
+                <Text numberOfLines={1} style={{ fontFamily: x.unread ? fonts.bold : fonts.body, color: x.unread ? colors.text : colors.muted, fontSize: 14 }}>{x.mine ? `${t('com.you')}: ` : ''}{x.body}</Text>
+              </View>
+              {x.unread ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: fonts.heavy, fontSize: 11, color: colors.ink }}>{x.unread}</Text></View> : null}
+            </Row>
+          </Pressable>
+        )) : <Muted>{t('dm.empty')}</Muted>}
+      </Stack>
+    </Sheet>
+  );
+}
+
+export function ChatSheet({ user, name, avatar, onClose }: { user: string; name: string; avatar?: string | null; onClose: () => void }) {
+  const toast = useToast();
+  const [me, setMe] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<C.Dm[] | null>(null);
+  const [text, setText] = useState('');
+  const load = useCallback(() => { C.dmMessages(user).then(setMsgs, () => {}); }, [user]);
+  useEffect(() => {
+    C.me().then(setMe); load();
+    // New messages while the chat is open, paused when the tab is hidden.
+    const id = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) load(); }, 6000);
+    return () => clearInterval(id);
+  }, [load]);
+  const send = async (body = text) => {
+    if (!body.trim()) return;
+    setText('');
+    try { await C.dmSend(user, body); load(); } catch (e) { setText(body); toast(e instanceof C.CommunityError && e.code === 'not_found' ? t('dm.notFriends') : errText(e)); }
+  };
+  return (
+    <Sheet visible title={name} onClose={onClose}>
+      <Stack gap={10}>
+        <Row style={{ gap: 10, marginBottom: 6 }}><Avatar name={name} url={avatar} size={40} /><Small>{t('dm.lead')}</Small></Row>
+        {!msgs ? <ActivityIndicator color={colors.accent} /> : msgs.length ? msgs.map(m => (
+          <View key={m.id} style={{ alignSelf: m.sender === me ? 'flex-end' : 'flex-start', maxWidth: '85%', backgroundColor: m.sender === me ? colors.accent : colors.surface2, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12 }}>
+            <Text style={{ fontFamily: fonts.body, fontSize: 15, color: m.sender === me ? colors.ink : colors.text }}>{m.body}</Text>
+            <Text style={{ fontFamily: fonts.body, fontSize: 11, color: m.sender === me ? colors.ink : colors.muted, opacity: 0.7, marginTop: 2 }}>{ago(m.created_at)}{m.sender === me && m.read_at ? ` · ${t('dm.read')}` : ''}</Text>
+          </View>
+        )) : <Muted>{t('dm.first', { name })}</Muted>}
+        {msgs && !msgs.length ? <Row style={{ gap: 8, flexWrap: 'wrap' }}>{t('dm.starters').split('|').map(q => <Button key={q} small variant="ghost" label={q} onPress={() => send(q)} />)}</Row> : null}
+        <Row style={{ gap: 10, alignItems: 'flex-end' }}>
+          <Field value={text} onChangeText={setText} placeholder={t('com.chatPh')} maxLength={1000} />
+          <Button small label={t('com.send')} onPress={() => send()} />
+        </Row>
+      </Stack>
+    </Sheet>
+  );
+}
+
+// ---------- your own profile, on "Ich" ----------
+export function MeHeader({ onOpen }: { onOpen: (sheet: string) => void }) {
+  const { S, update } = useApp();
+  const toast = useToast();
+  const [card, setCard] = useState<C.ProfileCard | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { C.me().then(id => (id ? C.profileCard(id).then(setCard, () => {}) : undefined)); }, []);
+  const avatar = S.social?.avatar ?? card?.avatar ?? null;
+  const name = S.profile?.name || card?.name || '…';
+  const photo = async () => {
+    const p = await pickPhoto('library');
+    if (!p) return;
+    setBusy(true);
+    try {
+      const url = await C.setAvatar(await shrink(p, 400, 0.85));
+      update(d => { d.social = { ...d.social, avatar: url }; });
+      toast(t('me.photoSaved'));
+    } catch (e) { toast(errText(e)); }
+    setBusy(false);
+  };
+  return (
+    <Card style={{ gap: 14 }}>
+      <Row style={{ gap: 14 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('me.photo')} onPress={photo} disabled={busy}>
+          <Avatar name={name} url={avatar} size={76} />
+          <View style={{ position: 'absolute', right: -2, bottom: -2, width: 26, height: 26, borderRadius: 13, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: colors.surface }}>
+            <Text style={{ fontFamily: fonts.heavy, color: colors.ink, fontSize: 14 }}>{busy ? '…' : '+'}</Text>
+          </View>
+        </Pressable>
+        <View style={{ flex: 1, gap: 4 }}>
+          <H2 style={{ fontSize: 26 }}>{name}</H2>
+          <Pressable onPress={() => card && onOpen(`profile:${card.id}`)}>
+            <Small>{card ? `${t('me.followers', { n: card.followers })} · ${t('me.following', { n: card.following })} · ${t('me.posts', { n: card.posts })}` : ' '}</Small>
+          </Pressable>
+        </View>
+      </Row>
+      <Row style={{ gap: 10 }}>
+        <View style={{ flex: 1 }}><Button small variant="ghost" label={avatar ? t('me.photoChange') : t('me.photo')} onPress={photo} /></View>
+        <View style={{ flex: 1 }}><Button small variant="ghost" label={t('me.myPosts')} onPress={() => card && onOpen(`profile:${card.id}`)} /></View>
+      </Row>
+      <Row style={{ gap: 10 }}>
+        <View style={{ flex: 1 }}><Button small variant="ghost" label={t('dm.title')} onPress={() => onOpen('dm')} /></View>
+        <View style={{ flex: 1 }}><Button small variant="ghost" label={t('stats.title')} onPress={() => onOpen('stats')} /></View>
       </Row>
     </Card>
   );

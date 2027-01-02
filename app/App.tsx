@@ -47,7 +47,9 @@ import { WeightSheet } from './src/sheets/Weight';
 import { BoardsSheet } from './src/sheets/Boards';
 import { MonthsSheet, TrophiesSheet } from './src/sheets/Months';
 import { YearSheet } from './src/sheets/Year';
-import { SocialSettingsSheet } from './src/sheets/Social';
+import { StatsSheet } from './src/sheets/Stats';
+import { ChatSheet as DmSheet, MessagesSheet, ProfileSheet, SocialSettingsSheet } from './src/sheets/Social';
+import { UserPosts } from './src/screens/Community';
 import { useAutoShare } from './src/social';
 import { LevelSheet, LevelUpSheet } from './src/sheets/Level';
 import { levelInfo } from './src/logic/level';
@@ -276,11 +278,15 @@ function Main() {
       {sheet?.startsWith('business') ? <BusinessSheet initial={sheet === 'business' ? S.biz : undefined} onClose={() => { close(); setStudioTick(n => n + 1); }} /> : null}
       {sheet === 'coachchat' && S.coach ? <ChatSheet other={S.coach.id} title={S.coach.name} asCoach={false} onClose={close} /> : null}
       {sheet === 'weight' ? <WeightSheet onClose={close} /> : null}
-      {sheet?.startsWith('boards') ? <BoardsSheet initial={sheet.split(':').slice(1).join(':') || undefined} onClose={close} /> : null}
+      {sheet?.startsWith('boards') ? <BoardsSheet initial={sheet.split(':').slice(1).join(':') || undefined} onClose={close} onPro={() => setSheet('pro')} /> : null}
       {sheet === 'months' ? <MonthsSheet onClose={close} onTrophies={() => setSheet('trophies')} /> : null}
       {sheet === 'trophies' ? <TrophiesSheet onClose={close} onOpen={open} /> : null}
       {sheet === 'year' ? <YearSheet onClose={close} /> : null}
       {sheet === 'social' ? <SocialSettingsSheet onClose={close} /> : null}
+      {sheet?.startsWith('profile:') ? <ProfileSheet key={sheet} user={sheet.slice(8)} onClose={close} onMessage={(id, name) => setSheet(`dm:${id}:${name}`)} renderPosts={u => <UserPosts user={u} onProfile={id => setSheet(`profile:${id}`)} />} /> : null}
+      {sheet === 'stats' ? <StatsSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
+      {sheet === 'dm' ? <MessagesSheet onClose={close} onChat={(id, name) => setSheet(`dm:${id}:${name}`)} /> : null}
+      {sheet?.startsWith('dm:') ? <DmSheet key={sheet} user={sheet.split(':')[1]} name={sheet.split(':').slice(2).join(':')} onClose={() => setSheet('dm')} /> : null}
       {sheet === 'level' ? <LevelSheet onClose={close} onRoutines={() => setSheet('settings:routines')} /> : null}
       {sheet === 'levelup' ? <LevelUpSheet onClose={close} /> : null}
       {sheet === 'weekly' ? <RewardSheet week onClose={close} /> : null}

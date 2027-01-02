@@ -23,6 +23,10 @@ export type Social = {
   alertsSeen?: number;
   // Opened the year review of that year.
   yearSeen?: number;
+  // Pro: weekly goal (workouts and km per week).
+  weekGoal?: { train: number; km: number };
+  // Profile photo (public URL), kept here to show it without a round trip.
+  avatar?: string | null;
 };
 
 export const monthKey = (d: Date = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;

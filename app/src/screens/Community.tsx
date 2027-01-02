@@ -7,7 +7,7 @@ import { useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { Body, Bold, Button, Card, Chip, Chips, Field, H1, H2, LinkButton, Muted, Row, Sheet, Small, Stack, useToast } from '../ui/kit';
 import { EarnTeaser, inviteText, useInvite } from '../sheets/Earn';
-import { AlertsSheet, ago, Avatar, errText, LikersSheet, Medal, PeopleSheet, PersonRow, ProfileSheet, rankName, SocialSettingsSheet, useAlerts } from '../sheets/Social';
+import { AlertsSheet, ago, Avatar, errText, LikersSheet, Medal, PeopleSheet, PersonRow, rankName, SocialSettingsSheet, useAlerts } from '../sheets/Social';
 import { Route } from '../sheets/Cardio';
 import { GOALS, goalKey, goalValue, monthKey } from '../logic/social';
 import { ChallengeCard } from '../sheets/Challenge';
@@ -197,7 +197,7 @@ export function PostCard({ p, me, onChange, onProfile }: { p: C.Post; me: string
       <Stack gap={12}>
         <Row style={{ gap: 10, paddingHorizontal: 16 }}>
           <Pressable onPress={() => onProfile(p.user_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
-            <Avatar name={p.name} />
+            <Avatar name={p.name} url={p.avatar} />
             <View style={{ flex: 1 }}>
               <Bold>{mine ? t('com.you') : p.name}</Bold>
               <Small>{[ago(p.created_at), p.level ? rankName(p.level) : '', p.visibility === 'public' ? t('feed.public') : ''].filter(Boolean).join(' · ')}</Small>
@@ -271,7 +271,7 @@ function CommentsSheet({ post, onClose, onProfile }: { post: C.Post; onClose: ()
         {!list ? <ActivityIndicator color={colors.accent} /> : list.length ? list.map(c => (
           <Pressable key={c.id} onPress={() => { onClose(); onProfile(c.user_id); }}>
             <Row style={{ gap: 10, alignItems: 'flex-start' }}>
-              <Avatar name={c.name} size={30} />
+              <Avatar name={c.name} size={30} url={c.avatar} />
               <View style={{ flex: 1 }}><Bold>{c.name} <Small>{ago(c.created_at)}</Small></Bold><Muted style={{ color: colors.text }}>{c.body}</Muted></View>
             </Row>
           </Pressable>
@@ -288,9 +288,10 @@ function CommentsSheet({ post, onClose, onProfile }: { post: C.Post; onClose: ()
 }
 
 // Someone's own posts, inside their profile.
-function UserPosts({ user, me, onProfile }: { user: string; me: string | null; onProfile: (id: string) => void }) {
+export function UserPosts({ user, onProfile }: { user: string; onProfile: (id: string) => void }) {
   const [posts, setPosts] = useState<C.Post[] | null>(null);
-  const load = useCallback(() => { C.feedPage('user', undefined, user).then(setPosts, () => setPosts([])); }, [user]);
+  const [me, setMe] = useState<string | null>(null);
+  const load = useCallback(() => { C.me().then(setMe); C.feedPage('user', undefined, user).then(setPosts, () => setPosts([])); }, [user]);
   useEffect(load, [load]);
   if (!posts) return <ActivityIndicator color={colors.accent} />;
   return <Stack gap={14}>{posts.length ? posts.map(p => <PostCard key={p.id} p={p} me={me} onChange={load} onProfile={onProfile} />) : <Muted>{t('feed.noPosts')}</Muted>}</Stack>;
@@ -305,9 +306,10 @@ function Feed({ onOpen }: { onOpen: (sheet: string) => void }) {
   const [me, setMe] = useState<string | null>(null);
   const [err, setErr] = useState('');
   const [suggest, setSuggest] = useState<C.Person[]>([]);
-  const [profile, setProfile] = useState<string | null>(null);
   const [sheet, setSheet] = useState<'people' | 'alerts' | 'privacy' | null>(null);
   const { list: alerts, fresh, load: loadAlerts } = useAlerts();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => { C.dmUnread().then(setUnread, () => {}); }, []);
   const load = useCallback(() => {
     setErr('');
     C.me().then(setMe);
@@ -323,7 +325,7 @@ function Feed({ onOpen }: { onOpen: (sheet: string) => void }) {
   const invite = () => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(code ? inviteText(code, 'feed') : APP_URL)}`);
   const m = monthKey();
   const joined = GOALS.filter(g => (S.social?.joined || []).includes(goalKey(g.id, m)));
-  const openProfile = (id: string) => { setSheet(null); setProfile(id); };
+  const openProfile = (id: string) => { setSheet(null); onOpen(`profile:${id}`); };
   return (
     <Stack gap={16}>
       <Row style={{ gap: 10 }}>
@@ -332,10 +334,10 @@ function Feed({ onOpen }: { onOpen: (sheet: string) => void }) {
       </Row>
       <Row style={{ justifyContent: 'space-between' }}>
         <Chips>{(['friends', 'studio', 'all'] as C.Scope[]).map(s => <Chip key={s} label={t(`feed.scope.${s}` as Key)} on={scope === s} onPress={() => { setPosts(null); setScope(s); }} />)}</Chips>
-        <Pressable accessibilityRole="button" accessibilityLabel={t('feed.alerts')} hitSlop={10} onPress={() => { loadAlerts(); setSheet('alerts'); }} style={{ paddingHorizontal: 6 }}>
-          <Text style={{ fontSize: 22 }}>🔔</Text>
-          {fresh ? <View style={{ position: 'absolute', top: -4, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ fontFamily: fonts.heavy, fontSize: 11, color: colors.ink }}>{fresh > 9 ? '9+' : fresh}</Text></View> : null}
-        </Pressable>
+        <Row style={{ gap: 6 }}>
+          <IconBadge icon="✉️" label={t('dm.title')} n={unread} onPress={() => onOpen('dm')} />
+          <IconBadge icon="🔔" label={t('feed.alerts')} n={fresh} onPress={() => { loadAlerts(); setSheet('alerts'); }} />
+        </Row>
       </Row>
       {!S.social?.autoInfo ? (
         <Card style={{ borderColor: colors.accent, gap: 10 }}>
@@ -376,8 +378,16 @@ function Feed({ onOpen }: { onOpen: (sheet: string) => void }) {
       {sheet === 'people' ? <PeopleSheet onClose={() => { setSheet(null); load(); }} onOpen={openProfile} onInvite={invite} /> : null}
       {sheet === 'alerts' && alerts ? <AlertsSheet list={alerts} onClose={() => setSheet(null)} onOpen={openProfile} /> : null}
       {sheet === 'privacy' ? <SocialSettingsSheet onClose={() => setSheet(null)} /> : null}
-      {profile ? <ProfileSheet user={profile} onClose={() => { setProfile(null); load(); }} renderPosts={u => <UserPosts user={u} me={me} onProfile={openProfile} />} /> : null}
     </Stack>
+  );
+}
+
+function IconBadge({ icon, label, n, onPress }: { icon: string; label: string; n: number; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} style={{ paddingHorizontal: 5 }}>
+      <Text style={{ fontSize: 22 }}>{icon}</Text>
+      {n ? <View style={{ position: 'absolute', top: -4, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ fontFamily: fonts.heavy, fontSize: 11, color: colors.ink }}>{n > 9 ? '9+' : n}</Text></View> : null}
+    </Pressable>
   );
 }
 
