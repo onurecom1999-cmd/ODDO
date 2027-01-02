@@ -711,6 +711,7 @@ export const de = {
   'share.title': 'Teilen',
   'share.saved': 'Gespeichert! 🎉',
   'share.savedSub': 'Dein Lauf ist in deinem Profil. Teil ihn jetzt in deiner Story.',
+  'share.mix': 'Foto + Karte',
   'share.map': 'Karte',
   'share.clean': 'Transparent',
   'share.photo': 'Foto',

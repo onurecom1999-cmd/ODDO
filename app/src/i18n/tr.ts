@@ -712,6 +712,7 @@ export const tr: Record<Key, string> = {
   'share.title': 'Paylaş',
   'share.saved': 'Kaydedildi! 🎉',
   'share.savedSub': 'Aktiviten profilinde. Şimdi hikâyende paylaş.',
+  'share.mix': 'Fotoğraf + harita',
   'share.map': 'Harita',
   'share.clean': 'Şeffaf',
   'share.photo': 'Fotoğraf',
