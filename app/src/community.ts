@@ -196,6 +196,17 @@ export async function report(postId: string, reason = '') {
   const { error } = await sb.from('reports').insert({ post_id: postId, reason: reason.slice(0, 200) });
   if (error) fail(error);
 }
+export async function reportComment(commentId: number, reason = '') {
+  const { sb } = await db();
+  const { error } = await sb.from('reports').insert({ comment_id: commentId, reason: reason.slice(0, 200) });
+  if (error) fail(error);
+}
+// Report a person from their profile or from a chat (optionally naming the last message).
+export async function reportUser(user: string, reason = '', dmId?: number) {
+  const { sb } = await db();
+  const { error } = await sb.from('reports').insert({ reported_user: user, dm_id: dmId ?? null, reason: reason.slice(0, 200) });
+  if (error) fail(error);
+}
 export async function block(user: string) {
   const { sb } = await db();
   const { error } = await sb.from('blocks').insert({ blocked: user });

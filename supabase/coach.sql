@@ -1825,6 +1825,11 @@ $$;
 revoke execute on function public.dm_threads(), public.dm_read(uuid), public.dm_unread(), public.dm_friends() from public, anon;
 grant execute on function public.dm_threads(), public.dm_read(uuid), public.dm_unread(), public.dm_friends() to authenticated;
 
+-- ---------- reporting people and chats (Google Play user-content rules, 2027-01) ----------
+-- A report can name a person (profile or chat) and the message, not only a post or comment.
+alter table public.reports add column if not exists reported_user uuid references auth.users on delete cascade;
+alter table public.reports add column if not exists dm_id bigint references public.dms on delete set null;
+
 -- ---------- push notifications (2027-01) ----------
 -- Like Strava's kudos: a push when someone gives respect, comments, follows or writes. Phone app only.
 -- Tokens come from the app (save_push_token); the Netlify function "push" sends every two minutes with the service key.

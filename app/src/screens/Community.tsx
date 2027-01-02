@@ -259,8 +259,14 @@ function CommentsSheet({ post, onClose, onProfile }: { post: C.Post; onClose: ()
   const toast = useToast();
   const [list, setList] = useState<C.Comment[] | null>(null);
   const [text, setText] = useState('');
+  const [me, setMe] = useState<string | null>(null);
+  const [flagged, setFlagged] = useState<number[]>([]);
   const load = useCallback(() => { C.comments(post.id).then(setList, e => toast(errText(e))); }, [post.id, toast]);
   useEffect(load, [load]);
+  useEffect(() => { C.me().then(setMe); }, []);
+  const flag = async (id: number) => {
+    try { await C.reportComment(id); setFlagged(f => [...f, id]); toast(t('com.reported')); } catch (e) { toast(errText(e)); }
+  };
   const add = async (body = text) => {
     if (!body.trim()) return;
     try { await C.addComment(post.id, body); setText(''); load(); } catch (e) { toast(errText(e)); }
@@ -273,6 +279,11 @@ function CommentsSheet({ post, onClose, onProfile }: { post: C.Post; onClose: ()
             <Row style={{ gap: 10, alignItems: 'flex-start' }}>
               <Avatar name={c.name} size={30} url={c.avatar} />
               <View style={{ flex: 1 }}><Bold>{c.name} <Small>{ago(c.created_at)}</Small></Bold><Muted style={{ color: colors.text }}>{c.body}</Muted></View>
+              {me && c.user_id !== me && !flagged.includes(c.id) ? (
+                <Pressable accessibilityRole="button" accessibilityLabel={t('com.report')} hitSlop={8} onPress={() => flag(c.id)}>
+                  <Small style={{ color: colors.dim }}>{t('com.report')}</Small>
+                </Pressable>
+              ) : null}
             </Row>
           </Pressable>
         )) : <Muted>{t('com.noComments')}</Muted>}
