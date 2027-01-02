@@ -11,6 +11,7 @@ import { errText } from './Community';
 import { useApp } from '../state';
 import { Icon } from '../ui/icons';
 import { RunPhoto } from '../ui/RunPhoto';
+import { RunShare } from '../ui/RunShare';
 import { colors, fonts } from '../theme';
 import { Button, Card, Chip, Chips, Eyebrow, H1, LinkButton, Muted, Row, Sheet, Small, Stack, Stat, useToast } from '../ui/kit';
 
@@ -117,6 +118,7 @@ function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
   const [photo, setPhoto] = useState(e.c.img);
+  const [img, setImg] = useState(false);
   const p = pace(e.c);
   const changePhoto = (img: string | undefined) => {
     setPhoto(img);
@@ -146,7 +148,9 @@ function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
           {e.c.hr ? <Stat label={t('watch.hr')} value={`${e.c.hr} bpm`} /> : null}
         </View>
         <RunPhoto value={photo} onChange={changePhoto} />
-        <Button label={t('act.share')} onPress={share} disabled={busy} />
+        <Button label={t('act.shareImage')} onPress={() => setImg(true)} />
+        <Button variant="ghost" label={t('act.share')} onPress={share} disabled={busy} />
+        {img ? <RunShare c={{ ...e.c, img: photo }} onClose={() => setImg(false)} /> : null}
         {asking ? (
           <Row style={{ gap: 10 }}>
             <Button small variant="ghost" style={{ flex: 1 }} label={t('plan.cancel')} onPress={() => setAsking(false)} />

@@ -7,11 +7,12 @@ import { GpsStatus, guessSpot, lastSpot, Point, rememberSpot, roughSpot, thin, t
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
 import { CARDIO, cardioKcal, DISTANCE } from '../logic/day';
 import { bodyWeight } from '../logic/strength';
-import type { CardioType } from '../logic/types';
+import type { Cardio, CardioType } from '../logic/types';
 import { dayLog, useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { RouteMap } from '../ui/RouteMap';
 import { RunPhoto } from '../ui/RunPhoto';
+import { RunShare } from '../ui/RunShare';
 import { pickWatchPhoto } from './Watch';
 import { Button, Chip, LinkButton, Row, ToastHost, useToast } from '../ui/kit';
 
@@ -51,6 +52,8 @@ export function LiveRecord({ type: initialType, onClose, onManual, onWatch }: { 
   const [secs, setSecs] = useState(0);
   const [asking, setAsking] = useState(false);
   const [photo, setPhoto] = useState<string | undefined>();
+  // The saved activity: the share images open right after saving, like Strava.
+  const [saved, setSaved] = useState<Cardio | null>(null);
   // Where the map looks before the first fix: the time zone's city, then the last known or a rough position.
   const [spot, setSpot] = useState(guessSpot);
   const remembered = useRef(false);
@@ -115,13 +118,13 @@ export function LiveRecord({ type: initialType, onClose, onManual, onWatch }: { 
       if (onManual && secs >= 60) { toast(t('live.noKm')); onManual(type, Math.round(secs / 60)); return; }
       toast(t('live.tooShort')); return;
     }
+    const entry: Cardio = { at: new Date().toISOString(), type, km: Math.round(km * 100) / 100, min: Math.max(1, Math.round(secs / 60)), sec: secs, kcal, ...(route.length > 1 ? { route: thin(route) } : {}), ...(photo ? { img: photo } : {}) };
     update(d => {
       const l = dayLog(d);
-      l.cardio.push({ at: new Date().toISOString(), type, km: Math.round(km * 100) / 100, min: Math.max(1, Math.round(secs / 60)), kcal, ...(route.length > 1 ? { route: thin(route) } : {}), ...(photo ? { img: photo } : {}) });
+      l.cardio.push(entry);
       l.walk = true;
     });
-    onClose();
-    toast(t('cardio.saved', { n: Math.round(kcal / 2 / 10) * 10 }));
+    setSaved(entry);
   };
 
   // Run and walk lead with pace, the ride with speed.
@@ -241,6 +244,7 @@ export function LiveRecord({ type: initialType, onClose, onManual, onWatch }: { 
             )}
           </View>
         ) : null}
+        {saved ? <RunShare c={saved} saved onClose={onClose} /> : null}
         <ToastHost />
       </View>
     </Modal>

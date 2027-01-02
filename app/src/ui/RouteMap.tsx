@@ -23,9 +23,13 @@ const CREDIT = process.env.EXPO_PUBLIC_MAP_CREDIT || '© OpenStreetMap © CARTO'
 const T = 256;
 
 // Web Mercator: degrees to pixels in a world that is 256 px wide at zoom 0.
-const px = (lo: number) => ((lo + 180) / 360) * T;
-const py = (la: number) => { const s = Math.sin((Math.max(-85, Math.min(85, la)) * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * T; };
-const url = (z: number, x: number, y: number) => SOURCES[source].replace('{s}', 'abcd'[(x + y) % 4]).replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+export const px = (lo: number) => ((lo + 180) / 360) * T;
+export const py = (la: number) => { const s = Math.sin((Math.max(-85, Math.min(85, la)) * Math.PI) / 180); return (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * T; };
+const url = (z: number, x: number, y: number): string => SOURCES[source].replace('{s}', 'abcd'[(x + y) % 4]).replace('{z}', String(z)).replace('{x}', String(x)).replace('{y}', String(y));
+
+// For share images: the tile address, or null when no map source is set up.
+export const tileUrl = (z: number, x: number, y: number) => (SOURCES.length ? url(z, x, y) : null);
+export const TILE_CREDIT = CREDIT;
 
 // The route on a street map, zoomed to fit; the last point is where you are now.
 // `here` (live) is the latest position even when it was too rough for the route; `accuracy` in metres draws a halo.

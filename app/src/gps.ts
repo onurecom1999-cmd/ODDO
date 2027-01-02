@@ -102,3 +102,17 @@ export function guessSpot(): { at: Point; zoom: number } {
   };
   return city[tz] ? { at: city[tz], zoom: 12 } : { at: [48, 14], zoom: 4 };
 }
+
+// For images others see: the first and last bit of the route cut off, so a shared run does not show
+// where someone lives (like Strava's privacy zone). 150 m each, less on very short routes.
+export function hideEnds(points: Point[], m = 150): Point[] {
+  if (points.length < 3) return points;
+  let total = 0;
+  for (let i = 1; i < points.length; i++) total += metres(points[i - 1], points[i]);
+  const cut = Math.min(m, total * 0.15);
+  let a = 0, d = 0;
+  while (a < points.length - 2 && d < cut) { d += metres(points[a], points[a + 1]); a++; }
+  let b = points.length - 1; d = 0;
+  while (b > a + 1 && d < cut) { d += metres(points[b - 1], points[b]); b--; }
+  return points.slice(a, b + 1);
+}
