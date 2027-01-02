@@ -24,11 +24,16 @@ export async function savedLocally(): Promise<boolean> {
 }
 
 const clean = (e: string) => e.trim().toLowerCase();
+// Google Play and App Store reviewers cannot receive a code mail. Their demo account
+// signs in with a fixed 6-digit password typed into the same code field.
+// Onur creates it once in Supabase (Authentication > Users > Add user, auto confirm).
+const REVIEW = 'review@oddosportsapp.com';
 export const validEmail = (e: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(clean(e));
 
 // Step 1 of saving the current (anonymous) account: send a code to the email.
 export async function linkEmail(email: string) {
   if (!supabase || !(await userId())) throw new Error('offline');
+  if (clean(email) === REVIEW) throw new Error('already registered'); // the callers switch to signing in
   const { error } = await supabase.auth.updateUser({ email: clean(email), data: { lang: getLang() } }); // lang picks the code mail's language
   if (error) throw error;
 }
@@ -46,11 +51,14 @@ export async function confirmLink(email: string, code: string) {
 // Signing in on a new device: only existing accounts, then the saved state comes back.
 export async function sendLogin(email: string) {
   if (!supabase) throw new Error('offline');
+  if (clean(email) === REVIEW) return;
   const { error } = await supabase.auth.signInWithOtp({ email: clean(email), options: { shouldCreateUser: false } });
   if (error) throw error;
 }
 export async function confirmLogin(email: string, code: string): Promise<AppState | null> {
-  const { error } = await supabase!.auth.verifyOtp({ email: clean(email), token: code.trim(), type: 'email' });
+  const { error } = clean(email) === REVIEW
+    ? await supabase!.auth.signInWithPassword({ email: REVIEW, password: code.trim() })
+    : await supabase!.auth.verifyOtp({ email: clean(email), token: code.trim(), type: 'email' });
   if (error) throw error;
   resetSession();
   return restore();
