@@ -1,10 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GpsStatus, guessSpot, lastSpot, Point, rememberSpot, roughSpot, thin, track, Tracker } from '../gps';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
-import { CARDIO, cardioKcal } from '../logic/day';
+import { CARDIO, cardioKcal, DISTANCE } from '../logic/day';
 import { bodyWeight } from '../logic/strength';
 import type { CardioType } from '../logic/types';
 import { dayLog, useApp } from '../state';
@@ -12,7 +13,7 @@ import { colors, fonts } from '../theme';
 import { RouteMap } from '../ui/RouteMap';
 import { RunPhoto } from '../ui/RunPhoto';
 import { pickWatchPhoto } from './Watch';
-import { Button, LinkButton, Row, ToastHost, useToast } from '../ui/kit';
+import { Button, Chip, LinkButton, Row, ToastHost, useToast } from '../ui/kit';
 
 const comma = (n: number, d = 2) => n.toLocaleString(LOCALE[getLang()], { minimumFractionDigits: d, maximumFractionDigits: d });
 const clock = (s: number) => {
@@ -28,13 +29,19 @@ const paceOf = (secs: number, km: number) => {
   return m > 59 ? '–:––' : `${m}:${String(s).padStart(2, '0')}`;
 };
 
+// The sport last recorded, preselected next time.
+const LAST = 'oddo-last-live';
+const LIVE_TYPES: CardioType[] = DISTANCE.filter(x => x !== 'swim');
+
 // Full-screen recording like Strava: map on top, the numbers that matter below, big buttons.
-export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioType; onClose: () => void; onManual?: (type: CardioType, min?: number) => void; onWatch?: (type: CardioType) => void }) {
+// It opens ready (map, GPS warming up, sport to pick); the clock starts only with START.
+export function LiveRecord({ type: initialType, onClose, onManual, onWatch }: { type?: CardioType; onClose: () => void; onManual?: (type: CardioType, min?: number) => void; onWatch?: (type: CardioType) => void }) {
   const { S, update } = useApp();
   const toast = useToast();
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
-  const [phase, setPhase] = useState<'on' | 'paused' | 'done'>('on');
+  const [phase, setPhase] = useState<'ready' | 'on' | 'paused' | 'done'>('ready');
+  const [type, setType] = useState<CardioType>(initialType && LIVE_TYPES.includes(initialType) ? initialType : 'run');
   const [route, setRoute] = useState<Point[]>([]);
   const [here, setHere] = useState<Point | null>(null);
   const [accuracy, setAccuracy] = useState<number | null>(null);
@@ -53,8 +60,8 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
   // Time comes from the clock, not from counting ticks: timers stop while the phone is locked.
   const acc = useRef(0);
 
-  const start = async () => {
-    setStatus('search');
+  const start = async (then: 'on' | null = 'on') => {
+    setStatus(s => (s === 'good' || s === 'weak' ? s : 'search'));
     const tr = await track(u => {
       setKm(base.current.km + u.km);
       setRoute([...base.current.route, ...u.route]);
@@ -66,7 +73,15 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
     });
     if (!tr) { setStatus('denied'); return; }
     tracker.current = tr;
+    if (then) setPhase(then);
+  };
+  // START: the GPS already runs for the map; the route and distance begin from here.
+  const go = async () => {
+    tracker.current?.stop(); tracker.current = null;
+    base.current = { km: 0, route: [] }; setKm(0); setRoute([]);
+    AsyncStorage.setItem(LAST, type).catch(() => {});
     setPhase('on');
+    await start(null);
   };
   const stopGps = () => { tracker.current?.stop(); tracker.current = null; base.current = { km, route }; setSpeed(null); };
 
@@ -74,7 +89,8 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
     let live = true;
     lastSpot().then(p => { if (p && live) setSpot(s => (s.zoom < 15 ? { at: p, zoom: 15 } : s)); });
     roughSpot().then(p => { if (p && live) setSpot({ at: p, zoom: 15 }); });
-    start();
+    if (!initialType) AsyncStorage.getItem(LAST).then(v => { if (live && v && LIVE_TYPES.includes(v as CardioType)) setType(v as CardioType); }).catch(() => {});
+    start(null);
     activateKeepAwakeAsync('live-record').catch(() => {});
     return () => { live = false; tracker.current?.stop(); deactivateKeepAwake('live-record').catch(() => {}); };
   }, []);
@@ -125,12 +141,12 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
   const mapH = Math.max(170, Math.min(phase === 'done' ? 300 : 360, screenH - insets.top - insets.bottom - (short ? 450 : 500)));
 
   return (
-    <Modal visible animationType="slide" onRequestClose={() => (phase === 'done' ? onClose() : setAsking(true))}>
+    <Modal visible animationType="slide" onRequestClose={() => (phase === 'done' || phase === 'ready' ? onClose() : setAsking(true))}>
       <View style={{ flex: 1, backgroundColor: colors.bg }}>
         <ScrollView bounces={false} contentContainerStyle={{ paddingBottom: insets.bottom + 24 }}>
           <View style={{ height: mapH + insets.top, backgroundColor: colors.surface2 }}>
             <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, top: 0 }}>
-              <RouteMap points={route} here={phase === 'done' ? null : here} accuracy={accuracy} live={phase === 'on'} height={mapH + insets.top} round={0} center={spot.at} zoom={spot.zoom} />
+              <RouteMap points={route} here={phase === 'done' ? null : here} accuracy={accuracy} live={phase === 'on' || phase === 'ready'} height={mapH + insets.top} round={0} center={spot.at} zoom={spot.zoom} />
             </View>
             {here || route.length || phase === 'done' ? null : (
               <View style={{ position: 'absolute', left: 0, right: 0, bottom: 24, top: 0, alignItems: 'center', justifyContent: 'center', padding: 24, paddingTop: insets.top + 56 }}>
@@ -142,7 +158,7 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
               </View>
             )}
             <Row style={{ position: 'absolute', top: insets.top + 12, left: 16, right: 16, justifyContent: 'space-between' }}>
-              <Pressable onPress={() => (phase === 'done' ? onClose() : setAsking(true))} hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(11,11,10,0.8)', alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable onPress={() => (phase === 'done' || phase === 'ready' ? onClose() : setAsking(true))} hitSlop={10} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(11,11,10,0.8)', alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ color: colors.text, fontSize: 24, lineHeight: 26 }}>×</Text>
               </Pressable>
               {phase !== 'done' ? (
@@ -158,14 +174,17 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
             <Row style={{ justifyContent: 'center', gap: 8 }}>
               {phase === 'on' ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.bad }} /> : null}
               <Text style={{ fontFamily: fonts.bold, fontSize: 12, letterSpacing: 2, color: phase === 'on' ? colors.text : colors.muted, textTransform: 'uppercase' }}>
-                {t(`cardio.${type}` as Key)} · {t(phase === 'on' ? 'live.recording' : phase === 'paused' ? 'live.paused' : 'live.done')}
+                {phase === 'ready' ? t('live.ready') : `${t(`cardio.${type}` as Key)} · ${t(phase === 'on' ? 'live.recording' : phase === 'paused' ? 'live.paused' : 'live.done')}`}
               </Text>
             </Row>
-            <View style={{ alignItems: 'center' }}>
+            {phase === 'ready' ? (
+              <Row style={{ gap: 6 }}>{LIVE_TYPES.map(x => <Chip key={x} label={t(`cardio.${x}` as Key)} on={type === x} onPress={() => setType(x)} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }} />)}</Row>
+            ) : null}
+            {phase === 'ready' ? null : <View style={{ alignItems: 'center' }}>
               <Text style={{ fontFamily: fonts.display, fontSize: short ? 76 : 96, lineHeight: short ? 84 : 104, color: colors.text }}>{comma(km)}</Text>
               <Text style={{ fontFamily: fonts.bold, fontSize: 13, letterSpacing: 2, color: colors.muted }}>{t('live.km')}</Text>
-            </View>
-            {phase === 'done' ? (
+            </View>}
+            {phase === 'ready' ? null : phase === 'done' ? (
               <Grid big items={[tiles[0], tiles[1], tiles2[1]]} />
             ) : (
               <>
@@ -191,6 +210,7 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
                 </Row>
               </View>
             ) : null}
+            {phase === 'ready' ? <Text style={{ fontFamily: fonts.medium, fontSize: 13, color: colors.muted, textAlign: 'center', lineHeight: 19 }}>{t(status === 'good' ? 'live.readyGood' : 'live.readyWait')}</Text> : null}
             {phase !== 'done' ? <Text style={{ fontFamily: fonts.medium, fontSize: 12, color: colors.dim, textAlign: 'center' }}>{t('live.keepOpen')}</Text> : null}
             {/* Already ran without ODDO (watch, treadmill, Strava): a photo of the result instead of recording. */}
             {onWatch && km < 0.05 && phase !== 'done' ? (
@@ -205,7 +225,11 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
         {/* Pause / Weiter / Beenden stay at the bottom edge, so they are never scrolled away or behind the browser bar. */}
         {phase !== 'done' ? (
           <View style={{ paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: colors.bg, borderTopWidth: 1, borderColor: colors.line }}>
-            {phase === 'on' ? (
+            {phase === 'ready' ? (
+              <View style={{ alignItems: 'center' }}>
+                <Round label={t('start')} onPress={go} />
+              </View>
+            ) : phase === 'on' ? (
               <View style={{ alignItems: 'center' }}>
                 <Round label={t('cardio.pause')} onPress={pause} />
               </View>
