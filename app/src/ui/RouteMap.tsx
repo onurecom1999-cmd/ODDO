@@ -17,18 +17,20 @@ const url = (z: number, x: number, y: number) => TILES.replace('{s}', 'abcd'[(x 
 
 // The route on a street map, zoomed to fit; the last point is where you are now.
 // `here` (live) is the latest position even when it was too rough for the route; `accuracy` in metres draws a halo.
-export function RouteMap({ points, height = 160, live, here, accuracy, round = 16 }: { points: Point[]; height?: number; live?: boolean; here?: Point | null; accuracy?: number | null; round?: number }) {
+// `center` + `zoom` place the map while there is no route and no position yet (nothing is drawn on it).
+export function RouteMap({ points, height = 160, live, here, accuracy, round = 16, center, zoom }: { points: Point[]; height?: number; live?: boolean; here?: Point | null; accuracy?: number | null; round?: number; center?: Point | null; zoom?: number }) {
   const [W, setW] = useState(0);
   const H = height, pad = 28;
   const all = here ? [...points, here] : points;
-  const xs = all.map(p => px(p[1])), ys = all.map(p => py(p[0]));
+  const frame = all.length ? all : center ? [center] : [];
+  const xs = frame.map(p => px(p[1])), ys = frame.map(p => py(p[0]));
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const fit = Math.min((W - 2 * pad) / Math.max(x1 - x0, 1e-9), (H - 2 * pad) / Math.max(y1 - y0, 1e-9));
-  const z = Math.max(3, Math.min(Math.floor(Math.log2(fit)), all.length < 2 ? 16 : 17));
+  const z = !all.length && center ? Math.max(2, Math.min(zoom ?? 15, 17)) : Math.max(3, Math.min(Math.floor(Math.log2(fit)), all.length < 2 ? 16 : 17));
   const k = 2 ** z;
   const left = ((x0 + x1) / 2) * k - W / 2, top = ((y0 + y1) / 2) * k - H / 2;
   const tiles: { x: number; y: number; key: string }[] = [];
-  if (W > 0) {
+  if (W > 0 && frame.length) {
     for (let tx = Math.floor(left / T); tx <= Math.floor((left + W) / T); tx++) {
       for (let ty = Math.max(0, Math.floor(top / T)); ty <= Math.min(k - 1, Math.floor((top + H) / T)); ty++) tiles.push({ x: tx, y: ty, key: `${z}/${tx}/${ty}` });
     }

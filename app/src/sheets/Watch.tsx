@@ -1,11 +1,11 @@
-import { useState } from 'react';
-import { ActivityIndicator, Image, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, Image, Platform, View } from 'react-native';
 import { AiError, readWatch, WatchWorkout } from '../ai';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
 import { addDays, cardioKcal, countsAsTraining, dayKey, DISTANCE, fromKey, isTrainingDay, minutesKcal } from '../logic/day';
 import { bodyWeight } from '../logic/strength';
 import type { CardioType } from '../logic/types';
-import { pickPhoto, shrink } from '../media';
+import { pickPhoto, Picked, shrink } from '../media';
 import { dayLog, useApp } from '../state';
 import { colors } from '../theme';
 import { Icon } from '../ui/icons';
@@ -21,15 +21,29 @@ function errorText(e: unknown) {
   return c === 'no_food' ? t('watch.none') : t(`food.err.${c}` as any);
 }
 
+// A photo picked before the sheet opens (straight from the Run button), so the browser's picker opens on the tap itself.
+let pending: Picked | null = null;
+export function handWatchPhoto(p: Picked) { pending = p; }
+// In the browser the picker must open on the tap itself, so the photo is picked before the sheet opens
+// (the phone then offers camera, library or files). The phone app opens the sheet, which has both buttons.
+// False when cancelled.
+export async function pickWatchPhoto(): Promise<boolean> {
+  if (Platform.OS !== 'web') return true;
+  const p = await pickPhoto('library');
+  if (p) handWatchPhoto(p);
+  return !!p;
+}
+
 // Log a workout from a photo of the watch or a screenshot of its app: no typing, the watch's own numbers.
-export function WatchSheet({ onClose, onPro }: { onClose: () => void; onPro?: () => void }) {
+// `type` is what they were about to record (e.g. run), used until the photo says otherwise.
+export function WatchSheet({ onClose, onPro, type }: { onClose: () => void; onPro?: () => void; type?: CardioType }) {
   const { S, update } = useApp();
   const toast = useToast();
   const [photo, setPhoto] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [w, setW] = useState<WatchWorkout | null>(null);
-  const [f, setF] = useState({ type: 'gym' as CardioType, min: '', km: '', kcal: '', day: dayKey() });
+  const [f, setF] = useState({ type: (type || 'gym') as CardioType, min: '', km: '', kcal: '', day: dayKey() });
 
   const today = dayKey();
   // The last 7 days, so a workout from yesterday or the weekend lands on its own day.
@@ -38,7 +52,14 @@ export function WatchSheet({ onClose, onPro }: { onClose: () => void; onPro?: ()
 
   const read = async (from: 'camera' | 'library') => {
     const picked = await pickPhoto(from);
-    if (!picked) return;
+    if (picked) await analyse(picked);
+  };
+  useEffect(() => {
+    const p = pending; pending = null;
+    if (p) analyse(p);
+  }, []);
+
+  const analyse = async (picked: Picked) => {
     setError(''); setW(null);
     const img = await shrink(picked, 1400, 0.85);
     setPhoto(img); setLoading(true);
@@ -48,7 +69,7 @@ export function WatchSheet({ onClose, onPro }: { onClose: () => void; onPro?: ()
       setF({ type: r.type, min: r.min ? String(r.min) : '', km: r.km ? String(r.km).replace('.', getLang() === 'en' ? '.' : ',') : '', kcal: r.kcal ? String(r.kcal) : '', day: days.includes(r.date) ? r.date : today });
     } catch (e) {
       // Never a dead end: the form opens empty, so the values from the watch can be typed in.
-      setError(errorText(e)); setW(BLANK); setF({ type: 'run', min: '', km: '', kcal: '', day: today });
+      setError(errorText(e)); setW(BLANK); setF({ type: type || 'run', min: '', km: '', kcal: '', day: today });
     }
     setLoading(false);
   };

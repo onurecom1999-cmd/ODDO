@@ -28,7 +28,7 @@ function withoutImages(S: AppState): AppState {
   return {
     ...S,
     progress: S.progress.map(({ img, ...e }) => e),
-    log: Object.fromEntries(Object.entries(S.log).map(([k, l]) => [k, { ...l, meals: l.meals.map(({ img, ...m }) => m) }])),
+    log: Object.fromEntries(Object.entries(S.log).map(([k, l]) => [k, { ...l, meals: l.meals.map(({ img, ...m }) => m), cardio: (l.cardio || []).map(({ img, ...c }) => c) }])),
   };
 }
 
