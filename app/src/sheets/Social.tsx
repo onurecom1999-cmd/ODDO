@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import * as C from '../community';
 import { getLang, Key, LOCALE, t } from '../i18n';
 import { trophyInfo } from '../logic/social';
 import { pickPhoto, shrink } from '../media';
 import { rankKey } from '../logic/level';
+import { registerPush } from '../push';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { Bold, Button, Card, Field, H2, Muted, Row, Sheet, Small, Stack, useToast } from '../ui/kit';
@@ -49,7 +50,7 @@ export function FollowButton({ user, on, back, onChange }: { user: string; on: b
   useEffect(() => setF(on), [on]);
   const tap = async () => {
     const next = !f; setF(next);
-    try { await C.follow(user, next); onChange?.(next); } catch (e) { setF(!next); toast(errText(e)); }
+    try { await C.follow(user, next); onChange?.(next); if (next) registerPush(true); } catch (e) { setF(!next); toast(errText(e)); }
   };
   return <Button small variant={f ? 'ghost' : 'accent'} label={f ? t('feed.following') : back ? t('feed.followBack') : t('feed.follow')} onPress={tap} />;
 }
@@ -184,6 +185,7 @@ export function AlertsSheet({ list, onClose, onOpen }: { list: C.Alert[]; onClos
                 <Text style={{ fontFamily: fonts.body, color: colors.text, fontSize: 15 }}><Text style={{ fontFamily: fonts.bold }}>{a.name}</Text> {t(`feed.al.${a.kind}` as Key)}{a.body ? `: „${a.body}“` : ''}</Text>
                 <Small>{ago(a.at)}</Small>
               </View>
+              {a.kind === 'follow' && a.i_follow === false ? <FollowButton user={a.user_id} on={false} back /> : null}
               {new Date(a.at).getTime() > seen ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accent }} /> : null}
             </Row>
           </Pressable>
@@ -223,7 +225,10 @@ function Toggle({ title, sub, on, onChange }: { title: string; sub: string; on: 
 export function MessagesSheet({ onClose, onChat }: { onClose: () => void; onChat: (id: string, name: string, avatar?: string | null) => void }) {
   const [list, setList] = useState<C.DmThread[] | null>(null);
   const [err, setErr] = useState('');
-  useEffect(() => { C.dmThreads().then(setList, e => setErr(errText(e))); }, []);
+  const [friends, setFriends] = useState<{ user_id: string; name: string; avatar: string | null }[]>([]);
+  useEffect(() => { C.dmThreads().then(setList, e => setErr(errText(e))); C.dmFriends().then(setFriends, () => {}); }, []);
+  // Friends without a conversation yet: one tap starts one, no detour over the profile.
+  const fresh = friends.filter(f => !(list || []).some(x => x.user_id === f.user_id));
   return (
     <Sheet visible title={t('dm.title')} onClose={onClose}>
       <Stack gap={4}>
@@ -238,7 +243,20 @@ export function MessagesSheet({ onClose, onChat }: { onClose: () => void; onChat
               {x.unread ? <View style={{ minWidth: 20, height: 20, borderRadius: 10, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontFamily: fonts.heavy, fontSize: 11, color: colors.ink }}>{x.unread}</Text></View> : null}
             </Row>
           </Pressable>
-        )) : <Muted>{t('dm.empty')}</Muted>}
+        )) : fresh.length ? null : <Muted>{t('dm.empty')}</Muted>}
+        {list && fresh.length ? (
+          <View style={{ gap: 8, marginTop: list.length ? 12 : 0 }}>
+            <Small>{t('dm.new')}</Small>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 14 }}>
+              {fresh.map(f => (
+                <Pressable key={f.user_id} accessibilityRole="button" accessibilityLabel={f.name} onPress={() => onChat(f.user_id, f.name, f.avatar)} style={{ alignItems: 'center', width: 64, gap: 4 }}>
+                  <Avatar name={f.name} url={f.avatar} size={48} />
+                  <Small numberOfLines={1}>{f.name}</Small>
+                </Pressable>
+              ))}
+            </ScrollView>
+          </View>
+        ) : null}
       </Stack>
     </Sheet>
   );

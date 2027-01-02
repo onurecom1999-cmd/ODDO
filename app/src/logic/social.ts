@@ -1,5 +1,5 @@
 import { fmt, getLang, l3, LOCALE, t, type Key } from '../i18n';
-import { addDays, cardioName, countsAsTraining, dayKey, dayScore, DISTANCE, fromKey, pace } from './day';
+import { addDays, cardioName, countsAsTraining, dayKey, dayScore, DISTANCE, duration, fromKey, pace } from './day';
 import { EX } from './exercises';
 import { levelInfo } from './level';
 import { score, STD, STD_KEYS } from './strength';
@@ -138,14 +138,17 @@ export function shareRoute(route?: [number, number][], hide = 200): [number, num
 const clock = (min: number) => (min >= 60 ? `${Math.floor(min / 60)}:${String(Math.round(min % 60)).padStart(2, '0')} h` : `${Math.round(min)} min`);
 const when = (d: Date) => d.toLocaleDateString(LOCALE[getLang()], { weekday: 'short', day: 'numeric', month: 'short' }).toLocaleUpperCase(LOCALE[getLang()]);
 
+// The id a run gets once it is in the feed, so it is never posted twice (auto share and the share button).
+export const runPostId = (key: string, c: Cardio, i: number) => `${key}:c:${c.at || i}`;
+
 export function runCard(c: Cardio, key: string): FeedCard {
   const p = pace(c);
   const stats: [string, string][] = [];
   if (c.km) stats.push([t('feed.dist'), `${fmt(c.km, 2)} km`]);
-  stats.push([t('act.time'), clock(c.min)]);
+  stats.push([t('act.time'), duration(c)]);
   if (p) stats.push([p.unit === 'km/h' ? t('cardio.speed') : t('cardio.pace'), `${p.value} ${p.unit}`]);
   else stats.push(['kcal', fmt(c.kcal)]);
-  return { type: c.type, day: when(c.at ? new Date(c.at) : fromKey(key)), kicker: cardioName(c), title: c.km ? `${fmt(c.km, 2)} km` : clock(c.min), stats, route: shareRoute(c.route), lines: [] };
+  return { type: c.type, day: when(c.at ? new Date(c.at) : fromKey(key)), kicker: cardioName(c), title: c.km ? `${fmt(c.km, 2)} km` : duration(c), stats, route: shareRoute(c.route), lines: [] };
 }
 
 // Strength workout: volume, sets and the three heaviest exercises; a best of the month is called out.

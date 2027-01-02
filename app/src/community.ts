@@ -153,7 +153,7 @@ export async function follow(user: string, on: boolean) {
   const { error } = on ? await sb.from('follows').insert({ followee: user }) : await sb.from('follows').delete().eq('follower', id).eq('followee', user);
   if (error && !/duplicate/.test(error.message)) fail(error);
 }
-export type Alert = { kind: 'like' | 'comment' | 'follow'; user_id: string; name: string; post_id: string | null; body: string | null; at: string; avatar?: string | null };
+export type Alert = { kind: 'like' | 'comment' | 'follow'; user_id: string; name: string; post_id: string | null; body: string | null; at: string; avatar?: string | null; i_follow?: boolean };
 export async function alerts(): Promise<Alert[]> {
   const { sb } = await db();
   const { data, error } = await sb.rpc('my_alerts');
@@ -228,6 +228,12 @@ export async function dmThreads(): Promise<DmThread[]> {
   const { data, error } = await sb.rpc('dm_threads');
   if (error) fail(error);
   return ((data || []) as DmThread[]).map(x => ({ ...x, unread: Number(x.unread) })).sort((a, b) => b.at.localeCompare(a.at));
+}
+// Friends to start a conversation with. Empty until the 2027-01 dm part of coach.sql is in.
+export async function dmFriends(): Promise<{ user_id: string; name: string; avatar: string | null }[]> {
+  const { sb } = await db();
+  const { data, error } = await sb.rpc('dm_friends');
+  return error ? [] : (data || []);
 }
 export async function dmMessages(other: string): Promise<Dm[]> {
   const { id, sb } = await db();

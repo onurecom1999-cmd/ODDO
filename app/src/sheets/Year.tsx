@@ -128,6 +128,8 @@ export function YearCard({ onOpen }: { onOpen: () => void }) {
   const { S } = useApp();
   const d = new Date(), year = reviewYear(d);
   if (S.example || !(d.getMonth() === 0 || (d.getMonth() === 11 && d.getDate() >= 15)) || (S.social?.yearSeen ?? 0) >= year) return null;
+  // Someone who only just started has no year to look back on: no card that promises an empty review.
+  if (yearStats(S, year).active < 3) return null;
   return (
     <Pressable accessibilityRole="button" onPress={onOpen}>
       <Card style={{ borderColor: colors.accent, gap: 4 }}>

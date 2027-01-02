@@ -1,5 +1,6 @@
 import { colors } from '../theme';
 import { px, py, tileUrl, TILE_CREDIT } from './RouteMap';
+import { BRAND_GREY, WORD_BAR, WORD_DO, WORD_OD, WORD_VB } from './brandPaths';
 import { centreTop, LOGO_TOP, ROUTE_BOX_CENTRED, ROW, RunShareData, RunStyle, SH, Stat, SW } from './runShareData';
 
 const load = (src: string, cors = false) => new Promise<HTMLImageElement | null>(r => {
@@ -39,12 +40,18 @@ function value(g: CanvasRenderingContext2D, s: Stat, x: number, y: number, size:
   if (s.unit) { g.font = `${Math.round(big * 0.36)}px Inter_800ExtraBold`; g.fillText(` ${s.unit}`, left, y); }
 }
 
+// The ODDO wordmark "Zwei Hälften" (grey OD, lime bar, white DO), drawn from the same paths as the app's logo.
+// y is where the letters stand (like a text baseline), size roughly the old font size.
 function logo(g: CanvasRenderingContext2D, x: number, y: number, size: number, align: 'left' | 'center') {
-  g.font = `${size}px Anton_400Regular`; g.textAlign = 'left';
-  const a = g.measureText('ODD').width, b = g.measureText('O').width;
-  const left = align === 'center' ? x - (a + b) / 2 : x;
-  g.fillStyle = colors.text; g.fillText('ODD', left, y);
-  g.fillStyle = colors.accent; g.fillText('O', left + a, y);
+  const [vx, vy, vw, vh] = WORD_VB;
+  const h = size * 0.9, s = h / vh, w = vw * s;
+  const left = align === 'center' ? x - w / 2 : x, top = y - h * 0.9;
+  g.save();
+  g.translate(left, top); g.scale(s, s); g.translate(-vx, -vy);
+  g.fillStyle = BRAND_GREY; g.fill(new Path2D(WORD_OD));
+  g.fillStyle = colors.accent; g.fillRect(WORD_BAR[0], WORD_BAR[1], WORD_BAR[2], WORD_BAR[3]);
+  g.fillStyle = colors.text; g.fill(new Path2D(WORD_DO));
+  g.restore();
 }
 
 const spaced = (s: string) => s.split('').join(String.fromCharCode(8202));

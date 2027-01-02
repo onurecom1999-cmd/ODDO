@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 import { post } from '../community';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
-import { cardioName, DISTANCE, pace } from '../logic/day';
-import type { DayCard } from '../logic/reward';
+import { cardioName, DISTANCE, duration, pace } from '../logic/day';
+import { runCard, runPostId } from '../logic/social';
 import type { Cardio, CardioType } from '../logic/types';
 import { Route } from '../sheets/Cardio';
 import { pickWatchPhoto } from '../sheets/Watch';
@@ -22,7 +22,7 @@ const clock = (min: number) => `${Math.floor(min / 60) ? `${Math.floor(min / 60)
 const km = (n: number) => fmt(n, 2);
 const dateOf = (e: Entry) => new Date(e.c.at || `${e.key}T12:00:00`);
 // Distance when there is one, else the time (a strength workout has no km).
-const headline = (c: Cardio) => (c.km ? `${km(c.km)} km` : clock(c.min));
+const headline = (c: Cardio) => (c.km ? `${km(c.km)} km` : duration(c));
 const when = (e: Entry) => dateOf(e).toLocaleDateString(LOCALE[getLang()], { weekday: 'short', day: 'numeric', month: 'short' });
 
 // Every run, ride, walk and swim, newest first.
@@ -103,7 +103,7 @@ function ActivityRow({ e, onPress }: { e: Entry; onPress: () => void }) {
           ) : null}
           <Row style={{ gap: 18 }}>
             <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text }}>{headline(e.c)}</Text>
-            {e.c.km ? <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{clock(e.c.min)}</Text> : <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{fmt(e.c.kcal)} kcal</Text>}
+            {e.c.km ? <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{duration(e.c)}</Text> : <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{fmt(e.c.kcal)} kcal</Text>}
             {p ? <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{p.value} {p.unit}</Text> : null}
           </Row>
         </Stack>
@@ -113,7 +113,7 @@ function ActivityRow({ e, onPress }: { e: Entry; onPress: () => void }) {
 }
 
 function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
-  const { update } = useApp();
+  const { S, update } = useApp();
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -124,15 +124,16 @@ function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
     setPhoto(img);
     update(d => { const c = d.log[e.key]?.cardio[e.i]; if (!c) return; if (img) c.img = img; else delete c.img; });
   };
+  // Same card as the automatic post (route with hidden start and end), and never twice.
+  const postId = runPostId(e.key, e.c, e.i);
+  const posted = (S.social?.posted || []).includes(postId);
   const share = async () => {
-    const card: DayCard = {
-      day: `${cardioName(e.c)} · ${when(e)}`.toLocaleUpperCase(LOCALE[getLang()]),
-      kicker: e.c.km ? `${clock(e.c.min)}${p ? ` · ${p.value} ${p.unit}` : ''}` : e.c.hr ? `Ø ${e.c.hr} bpm` : '',
-      title: headline(e.c),
-      lines: [t('act.burned', { n: fmt(e.c.kcal) })], rank: null, footer: 'One day or Day One', streak: 0, perfect: true,
-    };
     setBusy(true);
-    try { await post(card, '', 'friends'); toast(t('act.shared')); } catch (err) { toast(errText(err)); }
+    try {
+      await post(runCard(e.c, e.key), '', 'friends', 'run');
+      update(d => { d.social = { ...d.social, posted: [...(d.social?.posted || []), postId].slice(-200) }; });
+      toast(t('act.shared'));
+    } catch (err) { toast(errText(err)); }
     setBusy(false);
   };
   const remove = () => { update(d => { d.log[e.key]?.cardio.splice(e.i, 1); }); onClose(); };
@@ -142,15 +143,15 @@ function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
         <Text style={{ fontFamily: fonts.display, fontSize: 56, color: colors.text, textAlign: 'center' }}>{headline(e.c)}</Text>
         {e.c.route && e.c.route.length > 1 ? <Route points={e.c.route} height={220} /> : <Small style={{ textAlign: 'center' }}>{e.c.watch ? t('watch.from') : t('act.noRoute')}</Small>}
         <View>
-          <Stat first label={t('act.time')} value={clock(e.c.min)} />
+          <Stat first label={t('act.time')} value={duration(e.c)} />
           {e.c.km ? <Stat label={p?.unit === 'km/h' ? t('cardio.speed') : t('cardio.pace')} value={p ? `${p.value} ${p.unit}` : '–'} /> : null}
           <Stat label={e.c.watch ? t('watch.kcal') : t('cardio.burn')} value={`${fmt(e.c.kcal)} kcal`} />
           {e.c.hr ? <Stat label={t('watch.hr')} value={`${e.c.hr} bpm`} /> : null}
         </View>
         <RunPhoto value={photo} onChange={changePhoto} />
         <Button label={t('act.shareImage')} onPress={() => setImg(true)} />
-        <Button variant="ghost" label={t('act.share')} onPress={share} disabled={busy} />
-        {img ? <RunShare c={{ ...e.c, img: photo }} onClose={() => setImg(false)} /> : null}
+        <Button variant="ghost" label={posted ? t('act.inFeed') : t('act.share')} onPress={share} disabled={busy || posted} />
+        {img ? <RunShare c={{ ...e.c, img: photo }} onClose={() => setImg(false)} onPhoto={changePhoto} /> : null}
         {asking ? (
           <Row style={{ gap: 10 }}>
             <Button small variant="ghost" style={{ flex: 1 }} label={t('plan.cancel')} onPress={() => setAsking(false)} />

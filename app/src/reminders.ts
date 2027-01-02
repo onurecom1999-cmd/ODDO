@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import { t } from './i18n';
+import { registerPush } from './push';
 
 export const REMINDER_HOURS = [7, 12, 18, 20];
 export const remindersSupported = Platform.OS !== 'web';
@@ -18,6 +19,7 @@ export async function setReminder(hour: number | null): Promise<boolean> {
   if (hour == null) return true;
   const perm = await Notifications.requestPermissionsAsync().catch(() => null);
   if (!perm?.granted) return false;
+  registerPush();
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('daily', { name: t('remind.channel'), importance: Notifications.AndroidImportance.DEFAULT }).catch(() => {});
   }

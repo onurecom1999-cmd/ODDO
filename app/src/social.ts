@@ -3,7 +3,7 @@ import { post } from './community';
 import { t } from './i18n';
 import { dayKey, sessionFor } from './logic/day';
 import { sessionTitle } from './logic/names';
-import { newTrophies, runCard, trophyCard, workoutCard } from './logic/social';
+import { newTrophies, runCard, runPostId, trophyCard, workoutCard } from './logic/social';
 import type { AppState } from './logic/types';
 import { useApp } from './state';
 import { useToast } from './ui/kit';
@@ -53,7 +53,7 @@ function pending(S: AppState, trophies: string[]) {
     jobs.push({ id: `${key}:t`, kind: 'workout', card: workoutCard(S, key, sessionTitle(sessionFor(S, key).session)) });
   }
   (l?.cardio || []).forEach((c, i) => {
-    const id = `${key}:c:${c.at || i}`;
+    const id = runPostId(key, c, i);
     // Only real sessions: at least 10 minutes or 1 km.
     if (!have.has(id) && (c.km >= 1 || c.min >= 10)) jobs.push({ id, kind: 'run', card: runCard(c, key) });
   });

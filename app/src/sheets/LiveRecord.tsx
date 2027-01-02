@@ -12,7 +12,7 @@ import { dayLog, useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { RouteMap } from '../ui/RouteMap';
 import { RunPhoto } from '../ui/RunPhoto';
-import { RunShare } from '../ui/RunShare';
+import { RunShare, setRunPhoto } from '../ui/RunShare';
 import { pickWatchPhoto } from './Watch';
 import { Button, Chip, LinkButton, Row, ToastHost, useToast } from '../ui/kit';
 
@@ -244,7 +244,7 @@ export function LiveRecord({ type: initialType, onClose, onManual, onWatch }: { 
             )}
           </View>
         ) : null}
-        {saved ? <RunShare c={saved} saved onClose={onClose} /> : null}
+        {saved ? <RunShare c={saved} saved onClose={onClose} onPhoto={img => update(d => setRunPhoto(d, saved, img))} /> : null}
         <ToastHost />
       </View>
     </Modal>
