@@ -1,3 +1,4 @@
+import { ProStats } from '../sheets/Stats';
 import { useState } from 'react';
 import { Image, Text, View } from 'react-native';
 import Svg, { Circle, Line, Polygon, Polyline, Text as SvgText } from 'react-native-svg';
@@ -165,6 +166,8 @@ export function Progress({ onOpen }: { onOpen: (sheet: string) => void }) {
         <Stat label={t('progress.waist')} value={<Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text }}>{waists.length ? `${waists[waists.length - 1].waist} cm` : '–'}{wDiff !== null ? delta(wDiff, n => fmt(n)) : null}</Text>} />
         <Stat label={t('progress.sessions')} value={String(sessions)} />
       </Card>
+
+      <ProStats onPro={() => onOpen('pro')} />
 
       <Card>
         <Stack gap={12}>

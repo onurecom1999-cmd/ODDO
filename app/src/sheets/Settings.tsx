@@ -227,6 +227,7 @@ export function SettingsSheet({ onClose, onOpen, initial }: { onClose: () => voi
           <MenuRow icon="bell" label={t('remind.title')} value={S.reminder != null ? `${S.reminder}:00` : t('remind.off')} onPress={() => setPage('remind')} />
           <MenuRow icon="globe" label={t('plan.language')} value={LANG_NAME[getLang()]} onPress={() => setPage('lang')} />
           {S.example ? null : <MenuRow icon="star" label={t('set.guide')} value={t('set.guideSub')} onPress={() => go('welcome')} />}
+          {S.example ? null : <MenuRow icon="community" label={t('feed.privacy')} value={S.social?.auto === false ? t('feed.autoOffShort') : t('feed.autoOnShort')} onPress={() => go('social')} />}
           {S.example ? null : <MenuRow icon="video" label={t('creator.title')} value={t('set.creatorSub')} onPress={() => go('creator')} />}
         </Group>
 

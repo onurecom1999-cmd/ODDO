@@ -1,36 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Linking, Pressable, Text, View } from 'react-native';
 import * as C from '../community';
 import { getLang, Key, LOCALE, t } from '../i18n';
 import { dayKey } from '../logic/day';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { Body, Bold, Button, Card, Chip, Chips, Field, H1, H2, LinkButton, Muted, Row, Sheet, Small, Stack, useToast } from '../ui/kit';
-import { EarnTeaser } from '../sheets/Earn';
+import { EarnTeaser, inviteText, useInvite } from '../sheets/Earn';
+import { AlertsSheet, ago, Avatar, errText, LikersSheet, Medal, PeopleSheet, PersonRow, rankName, SocialSettingsSheet, useAlerts } from '../sheets/Social';
+import { Route } from '../sheets/Cardio';
+import { GOALS, goalKey, goalValue, monthKey } from '../logic/social';
 import { ChallengeCard } from '../sheets/Challenge';
 
 import { SITE as APP_URL } from '../site';
-type Scope = 'foryou' | 'friends' | 'near';
-
-export function errText(e: unknown) {
-  const c = e instanceof C.CommunityError ? e.code : 'failed';
-  return c === 'offline' ? t('com.offline') : t(`com.err.${c}` as Key);
-}
-export function ago(iso: string) {
-  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
-  if (m < 2) return t('com.ago.now');
-  if (m < 60) return t('com.ago.min', { n: m });
-  if (m < 60 * 24) return t('com.ago.h', { n: Math.round(m / 60) });
-  return t('com.ago.d', { n: Math.round(m / 1440) });
-}
-function Avatar({ name, size = 36 }: { name: string; size?: number }) {
-  const hue = [...name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
-  return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: `hsl(${hue}, 70%, 70%)`, alignItems: 'center', justifyContent: 'center' }}>
-      <Text style={{ fontFamily: fonts.heavy, color: colors.ink, fontSize: size * 0.42 }}>{(name[0] || '?').toLocaleUpperCase(LOCALE[getLang()])}</Text>
-    </View>
-  );
-}
+export { errText, ago };
 function Offline({ text, retry }: { text: string; retry: () => void }) {
   return <Card><Stack gap={12}><Muted>{text}</Muted><Button variant="ghost" small label={t('com.retry')} onPress={retry} /></Stack></Card>;
 }
@@ -189,29 +172,42 @@ function GroupSheet({ group, onClose, onLeft }: { group: C.Group; onClose: () =>
 }
 
 // ---------- feed ----------
-export function PostCard({ p, me, onChange }: { p: C.Post; me: string | null; onChange: () => void }) {
+const upper = (s?: string) => (s || '').toLocaleUpperCase(LOCALE[getLang()]);
+
+export function PostCard({ p, me, onChange, onProfile }: { p: C.Post; me: string | null; onChange: () => void; onProfile: (id: string) => void }) {
   const toast = useToast();
   const [liked, setLiked] = useState(p.liked);
-  const [likes, setLikes] = useState(p.likes);
+  const [likes, setLikes] = useState(Number(p.likes));
   const [menu, setMenu] = useState(false);
   const [comments, setComments] = useState(false);
-  const c = p.card;
+  const [who, setWho] = useState(false);
+  const c = p.card || {};
+  const mine = p.user_id === me;
   const respect = async () => {
     const on = !liked; setLiked(on); setLikes(n => n + (on ? 1 : -1));
     try { await C.like(p.id, on); } catch (e) { setLiked(!on); setLikes(n => n - (on ? 1 : -1)); toast(errText(e)); }
   };
   const act = async (fn: () => Promise<unknown>, msg: string) => { setMenu(false); try { await fn(); toast(msg); onChange(); } catch (e) { toast(errText(e)); } };
+  // "Respekt von Berk, Cem und 3 weiteren": who it was is what makes it feel good.
+  const names = (p.likers || []).filter(Boolean);
+  const others = likes - names.length - (liked && !names.length ? 1 : 0);
+  const likeLine = likes <= 0 ? '' : names.length ? (others > 0 ? t('feed.respectFromMore', { names: names.join(', '), n: others }) : t('feed.respectFrom', { names: names.join(', ') })) : t('feed.respectN', { n: likes });
   return (
-    <Card>
+    <Card style={{ paddingHorizontal: 0, paddingBottom: 12 }}>
       <Stack gap={12}>
-        <Row style={{ gap: 10 }}>
-          <Avatar name={p.name} />
-          <View style={{ flex: 1 }}><Bold>{p.user_id === me ? t('com.you') : p.name}</Bold><Small>{ago(p.created_at)}</Small></View>
+        <Row style={{ gap: 10, paddingHorizontal: 16 }}>
+          <Pressable onPress={() => onProfile(p.user_id)} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 }}>
+            <Avatar name={p.name} url={p.avatar} />
+            <View style={{ flex: 1 }}>
+              <Bold>{mine ? t('com.you') : p.name}</Bold>
+              <Small>{[ago(p.created_at), p.level ? rankName(p.level) : '', p.visibility === 'public' ? t('feed.public') : ''].filter(Boolean).join(' · ')}</Small>
+            </View>
+          </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel="…" hitSlop={10} onPress={() => setMenu(!menu)}><Text style={{ color: colors.dim, fontSize: 20, paddingHorizontal: 6 }}>⋯</Text></Pressable>
         </Row>
         {menu ? (
-          <Row style={{ gap: 8, flexWrap: 'wrap' }}>
-            {p.user_id === me ? <Button small variant="ghost" label={t('com.delete')} onPress={() => act(() => C.deletePost(p.id), t('com.deleted'))} /> : (
+          <Row style={{ gap: 8, flexWrap: 'wrap', paddingHorizontal: 16 }}>
+            {mine ? <Button small variant="ghost" label={t('com.delete')} onPress={() => act(() => C.deletePost(p.id), t('com.deleted'))} /> : (
               <>
                 <Button small variant="ghost" label={t('com.report')} onPress={() => act(() => C.report(p.id), t('com.reported'))} />
                 <Button small variant="ghost" label={t('com.block')} onPress={() => act(() => C.block(p.user_id), t('com.blocked'))} />
@@ -219,94 +215,208 @@ export function PostCard({ p, me, onChange }: { p: C.Post; me: string | null; on
             )}
           </Row>
         ) : null}
-        <View style={{ backgroundColor: colors.surface2, borderRadius: 14, padding: 16, gap: 6 }}>
+        {p.body ? <Body style={{ paddingHorizontal: 16 }}>{p.body}</Body> : null}
+        <View style={{ paddingHorizontal: 16, gap: 6 }}>
           <Row style={{ justifyContent: 'space-between' }}>
-            <Text style={{ fontFamily: fonts.heavy, fontSize: 12, letterSpacing: 1.2, color: colors.accent }}>{(c.kicker || '').toLocaleUpperCase(LOCALE[getLang()])}</Text>
-            <Text style={{ fontFamily: fonts.display, fontSize: 18, color: colors.text }}>{c.day}</Text>
+            <Text style={{ fontFamily: fonts.heavy, fontSize: 12, letterSpacing: 1.2, color: colors.accent }}>{upper(c.kicker)}</Text>
+            {c.day ? <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.muted }}>{c.day}</Text> : null}
           </Row>
-          <Text style={{ fontFamily: fonts.display, fontSize: 32, color: colors.text }}>{(c.title || '').toLocaleUpperCase(LOCALE[getLang()])}</Text>
-          {(c.lines || []).map((l, i) => <Text key={i} style={{ fontFamily: fonts.semibold, color: colors.text }}><Text style={{ color: colors.accent }}>✓ </Text>{l}</Text>)}
-          {c.rank ? <Text style={{ fontFamily: fonts.heavy, color: colors.accent }}>{c.rank}</Text> : null}
-          {c.footer ? <Small>{c.footer}</Small> : null}
+          <Row style={{ gap: 12 }}>
+            {c.trophy ? <Medal id={p.kind === 'badge' && c.trophy !== 'year' ? `m:x:${c.trophy}` : 'y:x'} size={52} /> : null}
+            <Text style={{ flex: 1, fontFamily: fonts.display, fontSize: 32, color: colors.text }}>{upper(c.title)}</Text>
+          </Row>
         </View>
-        {p.body ? <Muted style={{ color: colors.text }}>{p.body}</Muted> : null}
-        <Row style={{ gap: 18 }}>
-          <Pressable onPress={respect} hitSlop={8}><Text style={{ fontFamily: fonts.bold, color: liked ? colors.accent : colors.muted }}>💪 {t('com.respect')} · {likes}</Text></Pressable>
-          <Pressable onPress={() => setComments(true)} hitSlop={8}><Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{t('com.comments')} · {p.comments}</Text></Pressable>
+        {c.stats?.length ? (
+          <Row style={{ paddingHorizontal: 16, gap: 22 }}>
+            {c.stats.map(([l, v]) => <View key={l}><Small>{l}</Small><Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text }}>{v}</Text></View>)}
+          </Row>
+        ) : null}
+        {c.route && c.route.length > 2 ? <View style={{ marginHorizontal: 16, borderRadius: 14, overflow: 'hidden' }}><Route points={c.route} height={190} /></View> : null}
+        {p.image ? <Image source={{ uri: p.image }} style={{ width: '100%', aspectRatio: 4 / 5, backgroundColor: colors.surface2 }} resizeMode="cover" /> : null}
+        {(c.lines || []).length || c.rank ? (
+          <View style={{ paddingHorizontal: 16, gap: 4 }}>
+            {(c.lines || []).map((l, i) => <Text key={i} style={{ fontFamily: fonts.semibold, color: colors.text }}><Text style={{ color: colors.accent }}>✓ </Text>{l}</Text>)}
+            {c.rank ? <Text style={{ fontFamily: fonts.heavy, color: colors.accent }}>{c.rank}</Text> : null}
+          </View>
+        ) : null}
+        {likeLine ? <Pressable onPress={() => setWho(true)} style={{ paddingHorizontal: 16 }}><Small>💪 {likeLine}</Small></Pressable> : null}
+        <Row style={{ gap: 10, paddingHorizontal: 16 }}>
+          <Pressable accessibilityRole="button" onPress={respect} hitSlop={8} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: liked ? colors.accent : colors.surface2 }}>
+            <Text style={{ fontFamily: fonts.bold, color: liked ? colors.ink : colors.text }}>💪 {t('com.respect')}{likes ? ` · ${likes}` : ''}</Text>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => setComments(true)} hitSlop={8} style={{ flex: 1, alignItems: 'center', paddingVertical: 10, borderRadius: 12, backgroundColor: colors.surface2 }}>
+            <Text style={{ fontFamily: fonts.bold, color: colors.text }}>💬 {t('com.comments')}{Number(p.comments) ? ` · ${p.comments}` : ''}</Text>
+          </Pressable>
         </Row>
       </Stack>
-      {comments ? <CommentsSheet post={p} onClose={() => { setComments(false); onChange(); }} /> : null}
+      {comments ? <CommentsSheet post={p} onClose={() => { setComments(false); onChange(); }} onProfile={onProfile} /> : null}
+      {who ? <LikersSheet post={p.id} onClose={() => setWho(false)} onOpen={id => { setWho(false); onProfile(id); }} /> : null}
     </Card>
   );
 }
 
-function CommentsSheet({ post, onClose }: { post: C.Post; onClose: () => void }) {
+function CommentsSheet({ post, onClose, onProfile }: { post: C.Post; onClose: () => void; onProfile: (id: string) => void }) {
   const toast = useToast();
   const [list, setList] = useState<C.Comment[] | null>(null);
   const [text, setText] = useState('');
   const load = useCallback(() => { C.comments(post.id).then(setList, e => toast(errText(e))); }, [post.id, toast]);
   useEffect(load, [load]);
-  const add = async () => {
-    if (!text.trim()) return;
-    try { await C.addComment(post.id, text); setText(''); load(); } catch (e) { toast(errText(e)); }
+  const add = async (body = text) => {
+    if (!body.trim()) return;
+    try { await C.addComment(post.id, body); setText(''); load(); } catch (e) { toast(errText(e)); }
   };
   return (
     <Sheet visible title={t('com.comments')} onClose={onClose}>
       <Stack gap={14}>
         {!list ? <ActivityIndicator color={colors.accent} /> : list.length ? list.map(c => (
-          <Row key={c.id} style={{ gap: 10, alignItems: 'flex-start' }}>
-            <Avatar name={c.name} size={30} />
-            <View style={{ flex: 1 }}><Bold>{c.name} <Small>{ago(c.created_at)}</Small></Bold><Muted style={{ color: colors.text }}>{c.body}</Muted></View>
-          </Row>
+          <Pressable key={c.id} onPress={() => { onClose(); onProfile(c.user_id); }}>
+            <Row style={{ gap: 10, alignItems: 'flex-start' }}>
+              <Avatar name={c.name} size={30} url={c.avatar} />
+              <View style={{ flex: 1 }}><Bold>{c.name} <Small>{ago(c.created_at)}</Small></Bold><Muted style={{ color: colors.text }}>{c.body}</Muted></View>
+            </Row>
+          </Pressable>
         )) : <Muted>{t('com.noComments')}</Muted>}
+        {/* One tap answers: nobody has to think of what to write under a friend's workout. */}
+        <Chips>{t('feed.quick').split('|').map(q => <Chip key={q} label={q} onPress={() => add(q)} />)}</Chips>
         <Row style={{ gap: 10, alignItems: 'flex-end' }}>
           <Field value={text} onChangeText={setText} placeholder={t('com.commentPh')} maxLength={300} />
-          <Button small label={t('com.send')} onPress={add} />
+          <Button small label={t('com.send')} onPress={() => add()} />
         </Row>
       </Stack>
     </Sheet>
   );
 }
 
-function Feed() {
-  const [scope, setScope] = useState<Scope>('foryou');
+// Someone's own posts, inside their profile.
+export function UserPosts({ user, onProfile }: { user: string; onProfile: (id: string) => void }) {
   const [posts, setPosts] = useState<C.Post[] | null>(null);
   const [me, setMe] = useState<string | null>(null);
+  const load = useCallback(() => { C.me().then(setMe); C.feedPage('user', undefined, user).then(setPosts, () => setPosts([])); }, [user]);
+  useEffect(load, [load]);
+  if (!posts) return <ActivityIndicator color={colors.accent} />;
+  return <Stack gap={14}>{posts.length ? posts.map(p => <PostCard key={p.id} p={p} me={me} onChange={load} onProfile={onProfile} />) : <Muted>{t('feed.noPosts')}</Muted>}</Stack>;
+}
+
+function Feed({ onOpen }: { onOpen: (sheet: string) => void }) {
+  const { S, update } = useApp();
+  const code = useInvite();
+  const [scope, setScope] = useState<C.Scope>('friends');
+  const [posts, setPosts] = useState<C.Post[] | null>(null);
+  const [more, setMore] = useState(true);
+  const [me, setMe] = useState<string | null>(null);
   const [err, setErr] = useState('');
+  const [suggest, setSuggest] = useState<C.Person[]>([]);
+  const [sheet, setSheet] = useState<'people' | 'alerts' | 'privacy' | null>(null);
+  const { list: alerts, fresh, load: loadAlerts } = useAlerts();
+  const [unread, setUnread] = useState(0);
+  useEffect(() => { C.dmUnread().then(setUnread, () => {}); }, []);
   const load = useCallback(() => {
-    if (scope === 'near') return;
     setErr('');
     C.me().then(setMe);
-    C.feed(scope).then(setPosts, e => setErr(errText(e)));
+    C.feedPage(scope).then(p => { setPosts(p); setMore(p.length >= 25); }, e => setErr(errText(e)));
+    C.people().then(p => setSuggest(p.slice(0, 3)), () => setSuggest([]));
   }, [scope]);
   useEffect(load, [load]);
+  const older = async () => {
+    const last = posts?.[posts.length - 1];
+    if (!last) return;
+    try { const p = await C.feedPage(scope, last.created_at); setPosts([...(posts || []), ...p]); setMore(p.length >= 25); } catch { setMore(false); }
+  };
+  const invite = () => Linking.openURL(`https://wa.me/?text=${encodeURIComponent(code ? inviteText(code, 'feed') : APP_URL)}`);
+  const m = monthKey();
+  const joined = GOALS.filter(g => (S.social?.joined || []).includes(goalKey(g.id, m)));
+  const openProfile = (id: string) => { setSheet(null); onOpen(`profile:${id}`); };
   return (
     <Stack gap={16}>
-      <Chips>{(['foryou', 'friends', 'near'] as Scope[]).map(s => <Chip key={s} label={t(`com.${s}` as Key)} on={scope === s} onPress={() => { setPosts(null); setScope(s); }} />)}</Chips>
-      {scope === 'near' ? <Card><Muted>{t('com.nearSoon')}</Muted></Card>
-        : err ? <Offline text={err} retry={load} />
+      <Row style={{ gap: 10 }}>
+        <Tile title={t('board.tile')} sub={t('board.tileSub')} onPress={() => onOpen('boards')} />
+        <Tile title={t('mon.tile')} sub={joined.length ? t('mon.tileOn', { done: joined.filter(g => goalValue(S, g.id, m) >= g.target).length, n: joined.length }) : t('mon.tileSub')} onPress={() => onOpen('months')} accent={!joined.length} />
+      </Row>
+      <Row style={{ justifyContent: 'space-between' }}>
+        <Chips>{(['friends', 'studio', 'all'] as C.Scope[]).map(s => <Chip key={s} label={t(`feed.scope.${s}` as Key)} on={scope === s} onPress={() => { setPosts(null); setScope(s); }} />)}</Chips>
+        <Row style={{ gap: 6 }}>
+          <IconBadge icon="✉️" label={t('dm.title')} n={unread} onPress={() => onOpen('dm')} />
+          <IconBadge icon="🔔" label={t('feed.alerts')} n={fresh} onPress={() => { loadAlerts(); setSheet('alerts'); }} />
+        </Row>
+      </Row>
+      {!S.social?.autoInfo ? (
+        <Card style={{ borderColor: colors.accent, gap: 10 }}>
+          <Bold>{t('feed.autoInfoT')}</Bold>
+          <Small style={{ color: colors.text }}>{t('feed.autoInfo')}</Small>
+          <Row style={{ gap: 10 }}>
+            <Button small style={{ flex: 1 }} label={t('feed.autoOk')} onPress={() => update(d => { d.social = { ...d.social, autoInfo: true, auto: true }; })} />
+            <Button small variant="ghost" style={{ flex: 1 }} label={t('feed.autoNo')} onPress={() => update(d => { d.social = { ...d.social, autoInfo: true, auto: false }; })} />
+          </Row>
+        </Card>
+      ) : null}
+      {suggest.length ? (
+        <Card style={{ gap: 6 }}>
+          <Row style={{ justifyContent: 'space-between' }}><Bold>{t('feed.suggest')}</Bold><LinkButton label={t('feed.more')} onPress={() => setSheet('people')} /></Row>
+          {suggest.map(p => <PersonRow key={p.user_id} p={p} onOpen={openProfile} onFollow={load} />)}
+        </Card>
+      ) : null}
+      {err ? <Offline text={err} retry={load} />
         : !posts ? <ActivityIndicator color={colors.accent} style={{ marginTop: 20 }} />
-        : posts.length ? posts.map(p => <PostCard key={p.id} p={p} me={me} onChange={load} />)
-        : <Muted>{scope === 'friends' ? t('com.emptyFriends') : t('com.emptyFeed')}</Muted>}
+        : posts.length ? (
+          <>
+            {posts.map(p => <PostCard key={p.id} p={p} me={me} onChange={load} onProfile={openProfile} />)}
+            {more ? <Button variant="ghost" small label={t('feed.older')} onPress={older} /> : null}
+          </>
+        ) : (
+          <Card style={{ gap: 12 }}>
+            <Muted>{t(`feed.empty.${scope}` as Key)}</Muted>
+            <Row style={{ gap: 10 }}>
+              <Button small style={{ flex: 1 }} label={t('feed.findPeople')} onPress={() => setSheet('people')} />
+              <Button small variant="ghost" style={{ flex: 1 }} label={t('feed.invite')} onPress={invite} />
+            </Row>
+          </Card>
+        )}
+      <Row style={{ justifyContent: 'center', gap: 20 }}>
+        <LinkButton label={t('feed.people')} onPress={() => setSheet('people')} />
+        <LinkButton label={t('feed.privacy')} onPress={() => setSheet('privacy')} style={{ color: colors.dim }} />
+      </Row>
+      {sheet === 'people' ? <PeopleSheet onClose={() => { setSheet(null); load(); }} onOpen={openProfile} onInvite={invite} /> : null}
+      {sheet === 'alerts' && alerts ? <AlertsSheet list={alerts} onClose={() => setSheet(null)} onOpen={openProfile} /> : null}
+      {sheet === 'privacy' ? <SocialSettingsSheet onClose={() => setSheet(null)} /> : null}
     </Stack>
+  );
+}
+
+function IconBadge({ icon, label, n, onPress }: { icon: string; label: string; n: number; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} hitSlop={8} onPress={onPress} style={{ paddingHorizontal: 5 }}>
+      <Text style={{ fontSize: 22 }}>{icon}</Text>
+      {n ? <View style={{ position: 'absolute', top: -4, right: -2, minWidth: 18, height: 18, borderRadius: 9, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 4 }}><Text style={{ fontFamily: fonts.heavy, fontSize: 11, color: colors.ink }}>{n > 9 ? '9+' : n}</Text></View> : null}
+    </Pressable>
+  );
+}
+
+function Tile({ title, sub, onPress, accent }: { title: string; sub: string; onPress: () => void; accent?: boolean }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ flex: 1 }}>
+      <Card style={{ gap: 4, borderColor: accent ? colors.accent : colors.line, minHeight: 92 }}>
+        <Bold>{title}</Bold>
+        <Small>{sub}</Small>
+      </Card>
+    </Pressable>
   );
 }
 
 export function Community({ onOpen }: { onOpen: (sheet: string) => void }) {
   const { S } = useApp();
-  const [tab, setTab] = useState<'groups' | 'feed'>('groups');
+  // The feed comes first, like on Strava: it is what brings people back every day.
+  const [tab, setTab] = useState<'groups' | 'feed'>('feed');
   return (
     <Stack gap={16} style={{ paddingTop: 6 }}>
       <H1>{t('tab.community')}</H1>
       {S.example ? <Card><Muted>{t('com.example')}</Muted></Card> : (
         <>
-          {/* Joining comes first for new people: challenge, then groups. Earning sits below. */}
           <ChallengeCard />
           <Chips>
-            <Chip label={t('com.groups')} on={tab === 'groups'} onPress={() => setTab('groups')} />
             <Chip label={t('com.feed')} on={tab === 'feed'} onPress={() => setTab('feed')} />
+            <Chip label={t('com.groups')} on={tab === 'groups'} onPress={() => setTab('groups')} />
           </Chips>
-          {tab === 'groups' ? <Groups /> : <Feed />}
+          {tab === 'groups' ? <Groups /> : <Feed onOpen={onOpen} />}
           <EarnTeaser onOpen={() => onOpen('earn')} />
           <Pressable accessibilityRole="button" onPress={() => onOpen('idea')}>
             <Card style={{ gap: 4 }}>
