@@ -4,7 +4,7 @@ import html, re, sys
 OUT = sys.argv[1]
 ADDR = 'Semih Sancar Caddesi 17, Girne Merkez, Girne, North Cyprus (KKTC)'
 MAIL = 'oddosportsapp@gmail.com'
-STAND = '17.11.2026'
+STAND = '02.01.2027'
 
 def md(text):
     out = []
@@ -70,8 +70,12 @@ ODDO ist ein Fitness-Coach. Wir verarbeiten nur, was die App dafür braucht, ver
 - **Sicherung:** Damit du nichts verlierst, speichern wir eine Kopie deiner App-Daten (ohne Fotos) auf unserem Server.
 - **Essensfotos und Beschreibungen:** Wenn du eine KI-Schätzung startest, schicken wir das Foto oder den Text an unseren KI-Dienstleister, um Kalorien und Nährwerte zu schätzen. Wir speichern das Foto nicht auf dem Server; ein kleines Vorschaubild bleibt auf deinem Gerät.
 - **Fortschrittsfotos:** bleiben auf deinem Gerät.
-- **Standort:** nur während du eine Strecke live aufzeichnest. Die Strecke bleibt auf deinem Gerät.
-- **Community:** Wenn du Gruppen nutzt oder postest, sehen andere deinen Vornamen, deine Tagesserie, deinen heutigen Stand, deine Nachrichten, Beiträge und Kommentare: Gruppenmitglieder bei „Nur Gruppen“, alle angemeldeten Nutzer bei „Öffentlich“. Meldungen und Blockierungen speichern wir, um Missbrauch zu verhindern.
+- **Standort:** nur während du eine Strecke live aufzeichnest. Teilst du den Lauf (automatisch an, abschaltbar unter Einstellungen → Community & Privatsphäre), sehen deine Follower die Strecke auf einer Karte; die ersten und letzten 200 m blenden wir aus.
+- **Community:** Wenn du postest oder Trainings teilst, sehen andere deinen Vornamen, dein Profilbild, dein Level, deine Tagesserie, Trophäen, Beiträge, Kommentare und „Respekt“: alle, die dir folgen (bei privatem Profil nur Freunde, also wer dir gegenseitig folgt oder mit dir in einer Gruppe ist), Gruppenmitglieder in Gruppen, alle angemeldeten Nutzer bei „Öffentlich“. In Bestenlisten erscheinen Vorname, Profilbild und Wert (abschaltbar). Mahlzeiten und Körperdaten teilen wir nie automatisch.
+- **Direktnachrichten:** nur zwischen Freunden möglich und nur für euch beide sichtbar. Wir lesen sie nicht mit, außer jemand meldet eine Nachricht.
+- **Melden und Blockieren:** Beiträge, Profile und Chats kannst du melden, Personen blockieren. Meldungen und Blockierungen speichern wir, prüfen gemeldete Inhalte und entfernen sie bei Verstößen gegen die Community-Regeln.
+- **Push-Mitteilungen:** wenn du sie erlaubst, speichern wir ein Push-Token deines Geräts, um dich über Respekt, Kommentare, neue Follower und Nachrichten zu informieren.
+- **Anmeldung mit Google:** dabei erhalten wir von Google deine E-Mail-Adresse und deinen Namen.
 - **Trainer:** Wenn du dich mit dem Code eines Trainers verbindest, sieht dieser Trainer deinen Vornamen, deine Tagesserie und deine gesicherten App-Daten (Trainings, Mahlzeiten, Kalorien, Eiweiß, Gewicht, Aktivitäten). Er kann dir einen Trainingsplan schicken und mit dir schreiben. Du kannst die Verbindung jederzeit unter Einstellungen → Dein Trainer trennen; danach sieht er nichts mehr.
 - **Partnerprogramm:** Wenn du mit dem Code eines Trainers, Studios oder Freundes startest, speichern wir, über wen du gekommen bist, damit der Partner eine Provision auf deine Zahlungen erhält. Der Partner sieht dabei nur deinen Vornamen und die Höhe seiner Provision. Partner, die Auszahlungen erhalten, hinterlegen dafür IBAN oder PayPal-Adresse; wir nutzen sie nur für die Überweisung. Eingereichte Clip-Links speichern wir mit den gezählten Views, um die Vergütung zu berechnen.
 - **Studios:** Wenn du einem Studio mit dessen Code beitrittst, sieht das Studio deinen Vornamen, deine Tagesserie, deine Check-ins, deine Kursbuchungen und bis wann deine Mitgliedschaft gilt. Deine Trainings-, Ernährungs- und Gewichtsdaten sieht das Studio nicht. Du kannst das Studio jederzeit unter Einstellungen → Dein Studio verlassen.
@@ -89,11 +93,15 @@ ODDO ist ein Fitness-Coach. Wir verarbeiten nur, was die App dafür braucht, ver
 - Produkte, die du selbst einträgst (Barcode, Name, Marke, Nährwerte), sind für alle ODDO-Nutzer sichtbar. Dein Konto wird dazu gespeichert, aber niemandem angezeigt, damit nur du deinen Eintrag ändern kannst. Das Foto der Nährwerttabelle wird nur zum Auslesen an Anthropic geschickt und nicht gespeichert
 - Resend (USA): E-Mail-Versand, etwa die Erinnerung vor dem Ende eines Gratis-Monats, wenn du eine E-Mail-Adresse hinterlegt hast
 - Paddle (Vereinigtes Königreich): Bezahlung und Abos im Web
-- Apple und Google: wenn du die App aus ihren Stores lädst
+- Expo (USA) mit Google Firebase Cloud Messaging und Apple Push Notification Service: Zustellung von Push-Mitteilungen
+- Apple und Google: wenn du die App aus ihren Stores lädst oder dich mit Google anmeldest
 Bei Übermittlungen in die USA stützen wir uns auf den EU-US Data Privacy Framework, soweit der Anbieter zertifiziert ist, sonst auf EU-Standardvertragsklauseln.
 
 ## Wie lange
-Solange dein Konto besteht. In der App unter „Plan“ kannst du jederzeit „Konto und Daten löschen“ wählen; dann löschen wir Konto, Sicherung, Beiträge, Kommentare und Gruppen-Mitgliedschaften endgültig. Daten nur auf deinem Gerät löschst du mit „Neu starten“ oder durch Deinstallation.
+Solange dein Konto besteht. In der App unter Einstellungen → Konto und ODDO Pro kannst du jederzeit „Konto und Daten löschen“ wählen; dann löschen wir Konto, Sicherung, Profilbild, Beiträge, Kommentare, Nachrichten, Follower und Gruppen-Mitgliedschaften endgültig.
+
+## Konto ohne App löschen
+Schreib von der E-Mail-Adresse deines Kontos an {MAIL} mit dem Betreff „Konto löschen ODDO“. Wir löschen dein Konto und alle Daten dazu innerhalb von 30 Tagen und bestätigen es dir per E-Mail. Aufbewahren müssen wir nur Zahlungsbelege, soweit das Gesetz es verlangt. Daten nur auf deinem Gerät löschst du mit „Neu starten“ oder durch Deinstallation.
 
 ## Deine Rechte
 Auskunft, Berichtigung, Löschung, Einschränkung, Datenübertragbarkeit, Widerspruch und Widerruf deiner Einwilligung mit Wirkung für die Zukunft. Schreib an {MAIL}. Du kannst dich auch bei einer Datenschutz-Aufsichtsbehörde beschweren, zum Beispiel in deinem EU-Wohnsitzland.
@@ -120,8 +128,12 @@ ODDO is a fitness coach. We only process what the app needs for that, never sell
 - **Backup:** a copy of your app data (without photos) on our server so you do not lose anything.
 - **Meal photos and descriptions:** when you start an AI estimate, we send the photo or text to our AI provider to estimate calories and nutrients. We do not store the photo on the server; a small thumbnail stays on your device.
 - **Progress photos:** stay on your device.
-- **Location:** only while you record a route live. The route stays on your device.
-- **Community:** if you use groups or post, others see your first name, streak, today's progress, messages, posts and comments: group members for "Groups only", all signed-in users for "Public". We keep reports and blocks to prevent abuse.
+- **Location:** only while you record a route live. If you share the run (on by default, can be turned off under Settings → Community & privacy), your followers see the route on a map; we hide the first and last 200 m.
+- **Community:** if you post or share workouts, others see your first name, profile photo, level, streak, trophies, posts, comments and "respect": everyone who follows you (with a private profile only friends, meaning people who follow you back or share a group with you), group members in groups, all signed-in users for "Public". Leaderboards show your first name, profile photo and value (can be turned off). We never share meals or body data automatically.
+- **Direct messages:** only possible between friends and only visible to the two of you. We do not read them unless someone reports a message.
+- **Reporting and blocking:** you can report posts, profiles and chats and block people. We keep reports and blocks, review reported content and remove it if it breaks the community rules.
+- **Push notifications:** if you allow them, we store a push token for your device to tell you about respect, comments, new followers and messages.
+- **Sign in with Google:** Google gives us your email address and name.
 - **Trainers:** if you connect with a trainer's code, that trainer sees your first name, streak and backed-up app data (workouts, meals, calories, protein, weight, activities). They can send you a training plan and message you. You can disconnect any time under Settings → Your trainer; after that they see nothing.
 - **Partner program:** if you start with a trainer's, gym's or friend's code, we store who brought you in so that partner earns a commission on your payments. The partner only sees your first name and the amount of their commission. Partners who receive payouts enter an IBAN or PayPal address for it; we use it only for the transfer. We store submitted clip links with the counted views to calculate the payment.
 - **Studios:** if you join a studio with its code, the studio sees your first name, streak, check-ins, class bookings and until when your membership is valid. It does not see your workout, food or weight data. You can leave the studio any time under Settings → Your studio.
@@ -139,11 +151,15 @@ ODDO is a fitness coach. We only process what the app needs for that, never sell
 - Products you add yourself (barcode, name, brand, nutrition values) are visible to everyone on ODDO. Your account is stored with them but never shown, so only you can change your entry. The photo of the nutrition table is sent to Anthropic only to read the values and is not stored
 - Resend (USA): sending emails, such as the reminder before a free month ends, if you saved an email address
 - Paddle (United Kingdom): payments and subscriptions on the web
-- Apple and Google: if you install the app from their stores
+- Expo (USA) with Google Firebase Cloud Messaging and Apple Push Notification Service: delivering push notifications
+- Apple and Google: if you install the app from their stores or sign in with Google
 For transfers to the USA we rely on the EU-US Data Privacy Framework where the provider is certified, otherwise on EU standard contractual clauses.
 
 ## How long
-As long as your account exists. In the app under "Plan" you can choose "Delete account and data" at any time; we then permanently delete your account, backup, posts, comments and group memberships. Data only on your device is removed with "Start over" or by uninstalling.
+As long as your account exists. In the app under Settings → Account and ODDO Pro you can choose "Delete account and data" at any time; we then permanently delete your account, backup, profile photo, posts, comments, messages, followers and group memberships.
+
+## Delete your account without the app
+Email {MAIL} from your account's email address with the subject "Delete ODDO account". We delete your account and all its data within 30 days and confirm by email. We only keep payment records where the law requires it. Data only on your device is removed with "Start over" or by uninstalling.
 
 ## Your rights
 Access, rectification, erasure, restriction, portability, objection and withdrawal of consent for the future. Write to {MAIL}. You can also complain to a data protection authority, for example in your EU country of residence.
@@ -170,8 +186,12 @@ ODDO bir fitness koçudur. Sadece uygulamanın bunun için ihtiyaç duyduğu ver
 - **Yedek:** hiçbir şey kaybetmemen için uygulama verilerinin (fotoğraflar hariç) bir kopyası sunucumuzda.
 - **Yemek fotoğrafları ve açıklamaları:** YZ tahmini başlattığında fotoğrafı veya metni kalori ve besin değerlerini tahmin etmesi için YZ sağlayıcımıza göndeririz. Fotoğrafı sunucuda saklamayız; küçük bir önizleme cihazında kalır.
 - **İlerleme fotoğrafları:** cihazında kalır.
-- **Konum:** sadece bir rotayı canlı kaydederken. Rota cihazında kalır.
-- **Topluluk:** grupları kullanır veya paylaşım yaparsan, başkaları adını, serini, bugünkü durumunu, mesajlarını, paylaşımlarını ve yorumlarını görür: "Sadece gruplar" seçeneğinde grup üyeleri, "Herkese açık" seçeneğinde tüm giriş yapmış kullanıcılar. Kötüye kullanımı önlemek için bildirimleri ve engellemeleri saklarız.
+- **Konum:** sadece bir rotayı canlı kaydederken. Koşuyu paylaşırsan (varsayılan olarak açık, Ayarlar → Topluluk ve gizlilik bölümünden kapatılabilir) takipçilerin rotayı haritada görür; ilk ve son 200 m'yi gizleriz.
+- **Topluluk:** paylaşım yaparsan veya antrenman paylaşırsan, başkaları adını, profil fotoğrafını, seviyeni, serini, kupalarını, paylaşımlarını, yorumlarını ve "saygı"yı görür: seni takip eden herkes (gizli profilde sadece arkadaşlar, yani seni karşılıklı takip edenler veya seninle aynı gruptakiler), gruplarda grup üyeleri, "Herkese açık" seçeneğinde tüm giriş yapmış kullanıcılar. Sıralamalarda adın, profil fotoğrafın ve değerin görünür (kapatılabilir). Öğünleri ve vücut verilerini asla otomatik paylaşmayız.
+- **Özel mesajlar:** sadece arkadaşlar arasında mümkündür ve sadece ikiniz görebilirsiniz. Biri bir mesajı bildirmedikçe okumayız.
+- **Bildirme ve engelleme:** paylaşımları, profilleri ve sohbetleri bildirebilir, kişileri engelleyebilirsin. Bildirimleri ve engellemeleri saklar, bildirilen içerikleri inceler ve topluluk kurallarını ihlal ederse kaldırırız.
+- **Anlık bildirimler:** izin verirsen, saygı, yorum, yeni takipçi ve mesajları haber vermek için cihazının bildirim anahtarını (push token) saklarız.
+- **Google ile giriş:** Google bize e-posta adresini ve adını iletir.
 - **Antrenör:** bir antrenörün koduyla bağlanırsan, o antrenör adını, serini ve yedeklenen uygulama verilerini (antrenmanlar, öğünler, kalori, protein, kilo, aktiviteler) görür. Sana antrenman planı gönderebilir ve seninle yazışabilir. Bağlantıyı istediğin zaman Ayarlar → Antrenörün bölümünden kesebilirsin; sonrasında hiçbir şey göremez.
 - **Ortaklık programı:** bir antrenörün, salonun veya arkadaşının koduyla başlarsan, ödemelerinden komisyon alabilmesi için seni kimin getirdiğini kaydederiz. Ortak yalnızca adını ve komisyon tutarını görür. Ödeme alan ortaklar bunun için IBAN veya PayPal adresi girer; bunu yalnızca havale için kullanırız. Gönderilen video linklerini, ödemeyi hesaplamak için sayılan izlenmelerle birlikte saklarız.
 - **Salonlar:** bir salona koduyla katılırsan, salon adını, serini, girişlerini, ders rezervasyonlarını ve üyeliğinin ne zamana kadar geçerli olduğunu görür. Antrenman, beslenme ve kilo verilerini göremez. Salondan istediğin zaman Ayarlar → Salonun bölümünden ayrılabilirsin.
@@ -189,11 +209,15 @@ ODDO bir fitness koçudur. Sadece uygulamanın bunun için ihtiyaç duyduğu ver
 - Kendin eklediğin ürünler (barkod, ad, marka, besin değerleri) tüm ODDO kullanıcılarına görünür. Hesabın bu kayıtla saklanır ama kimseye gösterilmez, böylece kaydını yalnızca sen değiştirebilirsin. Besin tablosunun fotoğrafı yalnızca değerleri okumak için Anthropic'e gönderilir ve saklanmaz
 - Resend (ABD): e-posta gönderimi, örneğin e-posta adresi kaydettiysen ücretsiz ay bitmeden hatırlatma
 - Paddle (Birleşik Krallık): web üzerinden ödemeler ve abonelikler
-- Apple ve Google: uygulamayı mağazalarından indirirsen
+- Expo (ABD), Google Firebase Cloud Messaging ve Apple Push Notification Service ile: anlık bildirimlerin iletilmesi
+- Apple ve Google: uygulamayı mağazalarından indirirsen veya Google ile giriş yaparsan
 ABD'ye aktarımlarda, sağlayıcı sertifikalıysa AB-ABD Veri Gizliliği Çerçevesi'ne, değilse AB standart sözleşme maddelerine dayanırız.
 
 ## Ne kadar süre
-Hesabın var olduğu sürece. Uygulamada "Plan" altında istediğin zaman "Hesabı ve verileri sil"i seçebilirsin; hesabını, yedeğini, paylaşımlarını, yorumlarını ve grup üyeliklerini kalıcı olarak sileriz. Sadece cihazındaki veriler "Yeniden başla" ile veya uygulamayı kaldırarak silinir.
+Hesabın var olduğu sürece. Uygulamada Ayarlar → Hesap ve ODDO Pro altında istediğin zaman "Hesabı ve verileri sil"i seçebilirsin; hesabını, yedeğini, profil fotoğrafını, paylaşımlarını, yorumlarını, mesajlarını, takipçilerini ve grup üyeliklerini kalıcı olarak sileriz.
+
+## Hesabını uygulama olmadan sil
+Hesabının e-posta adresinden {MAIL} adresine "ODDO hesabını sil" konulu bir e-posta gönder. Hesabını ve tüm verilerini 30 gün içinde siler ve e-postayla onaylarız. Sadece yasanın gerektirdiği ödeme kayıtlarını saklarız. Sadece cihazındaki veriler "Yeniden başla" ile veya uygulamayı kaldırarak silinir.
 
 ## Hakların
 Bilgi alma, düzeltme, silme, kısıtlama, veri taşınabilirliği, itiraz ve rızanı ileriye dönük geri alma. {MAIL} adresine yaz. Bir veri koruma otoritesine de şikâyette bulunabilirsin.

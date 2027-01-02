@@ -87,6 +87,7 @@ export function ProfileSheet({ user, onClose, renderPosts, onMessage }: { user: 
             </Row>
           ) : null}
           {p.id !== me && p.private && !p.close ? <Small>{t('feed.isPrivate')}</Small> : null}
+          {p.id !== me ? <SafetyRow user={p.id} onBlocked={onClose} /> : null}
           {p.trophies.length ? (
             <Stack gap={10}>
               <Bold>{t('feed.trophyCase')}</Bold>
@@ -264,6 +265,20 @@ export function MessagesSheet({ onClose, onChat }: { onClose: () => void; onChat
   );
 }
 
+// Report and block, on every profile and chat (required for apps with user content).
+function SafetyRow({ user, lastDm, onBlocked }: { user: string; lastDm?: number; onBlocked: () => void }) {
+  const toast = useToast();
+  const [done, setDone] = useState(false);
+  const run = async (f: () => Promise<void>, msg: string, after?: () => void) => {
+    try { await f(); toast(msg); after?.(); } catch (e) { toast(errText(e)); }
+  };
+  return (
+    <Row style={{ gap: 8, justifyContent: 'center' }}>
+      <Button small variant="ghost" label={t('com.report')} disabled={done} onPress={() => run(() => C.reportUser(user, '', lastDm), t('com.reported'), () => setDone(true))} />
+      <Button small variant="ghost" label={t('com.block')} onPress={() => run(() => C.block(user), t('com.blocked'), onBlocked)} />
+    </Row>
+  );
+}
 export function ChatSheet({ user, name, avatar, onClose }: { user: string; name: string; avatar?: string | null; onClose: () => void }) {
   const toast = useToast();
   const [me, setMe] = useState<string | null>(null);
@@ -296,6 +311,7 @@ export function ChatSheet({ user, name, avatar, onClose }: { user: string; name:
           <Field value={text} onChangeText={setText} placeholder={t('com.chatPh')} maxLength={1000} />
           <Button small label={t('com.send')} onPress={() => send()} />
         </Row>
+        <SafetyRow user={user} lastDm={msgs?.filter(m => m.sender === user).slice(-1)[0]?.id} onBlocked={onClose} />
       </Stack>
     </Sheet>
   );

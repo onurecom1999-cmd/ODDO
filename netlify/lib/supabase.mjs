@@ -91,8 +91,8 @@ export async function upsertSubscription(row) {
 
 export async function deleteUser(id) {
   if (!SERVICE()) throw new Error('SUPABASE_SERVICE_ROLE_KEY missing');
-  // Storage objects do not cascade; remove the person's progress photos and post images first.
-  for (const bucket of ['photos', 'posts']) {
+  // Storage objects do not cascade; remove the person's progress photos, post images and profile photo first.
+  for (const bucket of ['photos', 'posts', 'avatars']) {
     const list = await fetch(`${SB_URL}/storage/v1/object/list/${bucket}`, {
       method: 'POST', headers: { apikey: SERVICE(), authorization: `Bearer ${SERVICE()}`, 'content-type': 'application/json' },
       body: JSON.stringify({ prefix: `${id}/`, limit: 1000 }),
