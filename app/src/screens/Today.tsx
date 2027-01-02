@@ -16,6 +16,7 @@ import { Icon, IconName } from '../ui/icons';
 import { CoachBanner } from '../sheets/Coach';
 import { StudioCard } from '../sheets/Studio';
 import { ChallengeCard, ChallengeResultCard } from '../sheets/Challenge';
+import { YearCard } from '../sheets/Year';
 import { LevelChip } from '../sheets/Level';
 import { dayXp, levelInfo, STATS } from '../logic/level';
 const levelDay = (S: Parameters<typeof dayXp>[0], k: string) => { const x = dayXp(S, k); return STATS.some(st => x[st] > 0); };
@@ -159,6 +160,7 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
 
       <StudioCard refresh={studioTick} />
 
+      <YearCard onOpen={() => onOpen('year')} />
       {S.example ? null : <ChallengeCard />}
       {S.example ? null : <ChallengeResultCard onPro={() => onOpen('pro')} />}
 
