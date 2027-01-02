@@ -1,6 +1,11 @@
+import { Platform } from 'react-native';
 import { userId } from './cloud';
 import { SITE } from './site';
 import { supabase } from './supabase';
+
+// Money (commission, clip pay, payout details) shows only on the website. The phone apps keep inviting for Pro
+// months, so the store age rating has no cash payouts in the app (Onur, 2027-01-02).
+export const CASH = Platform.OS === 'web';
 
 // Partner program: trainers and studios earn a share of what the people they bring in pay.
 export type Earnings = {

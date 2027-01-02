@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Linking, Platform, Pressable, Share, Text, View } from 'react-native';
 import { getLang, Key, LOCALE, t } from '../i18n';
 import {
-  Clip, CLIP, CLIP_URL, clipCents, creatorStats, CreatorStats, earnings, Earnings, inviteUrl, LEVELS, myClips, myInvite, OpenClip, openClips, rateClip, submitClip,
+  CASH, Clip, CLIP, CLIP_URL, clipCents, creatorStats, CreatorStats, earnings, Earnings, inviteUrl, LEVELS, myClips, myInvite, OpenClip, openClips, rateClip, submitClip,
 } from '../partner';
 import { useApp } from '../state';
 import { colors, fonts } from '../theme';
@@ -85,8 +85,8 @@ export function EarnTeaser({ onOpen }: { onOpen: () => void }) {
             <Icon name="gift" size={24} color={colors.ink} />
           </View>
           <View style={{ flex: 1, gap: 2 }}>
-            <Bold>{t('earn.teaser')}</Bold>
-            <Small>{t('earn.teaserSub', { rate: pct(LEVELS[0].rate) })}</Small>
+            <Bold>{t(CASH ? 'earn.teaser' : 'invite.teaser')}</Bold>
+            <Small>{CASH ? t('earn.teaserSub', { rate: pct(LEVELS[0].rate) }) : t('invite.teaserSub')}</Small>
           </View>
           <Text style={{ color: colors.accent, fontSize: 24 }}>›</Text>
         </Card>
@@ -108,6 +108,7 @@ export function EarnSheet({ onClose }: { onClose: () => void }) {
   const [friend, setFriend] = useState<string | null>(null);
   const [cs, setCs] = useState<CreatorStats | null>(null);
   const load = useCallback(() => {
+    if (!CASH) return;
     earnings().then(setE, () => setE(null));
     creatorStats().then(setCs, () => {});
     myClips().then(setClips, () => {});
@@ -135,11 +136,11 @@ export function EarnSheet({ onClose }: { onClose: () => void }) {
   const example = clipCents(50000, false, true);
 
   return (
-    <Sheet visible title={t('earn.title')} onClose={onClose}>
+    <Sheet visible title={t(CASH ? 'earn.title' : 'invite.title')} onClose={onClose}>
       <Stack gap={18}>
         <View style={{ gap: 6 }}>
-          <Text style={{ fontFamily: fonts.display, fontSize: 40, lineHeight: 42, color: colors.text, textTransform: 'uppercase' }}>{t('earn.hero', { rate: pct(LEVELS[0].rate) })}</Text>
-          <Muted>{t('earn.lead', { rate: pct(LEVELS[0].rate) })}</Muted>
+          <Text style={{ fontFamily: fonts.display, fontSize: 40, lineHeight: 42, color: colors.text, textTransform: 'uppercase' }}>{CASH ? t('earn.hero', { rate: pct(LEVELS[0].rate) }) : t('invite.hero')}</Text>
+          <Muted>{CASH ? t('earn.lead', { rate: pct(LEVELS[0].rate) }) : t('invite.lead')}</Muted>
         </View>
 
         {S.example ? <Card><Muted>{t('com.example')}</Muted></Card> : (
@@ -166,7 +167,7 @@ export function EarnSheet({ onClose }: { onClose: () => void }) {
 
         <View style={{ gap: 10 }}>
           {/* "For good" names the lasting share; a founding partner's higher share for six months shows under Details. */}
-          {(['earn.step1', 'earn.step2', 'earn.step3'] as Key[]).map((k, i) => (
+          {((CASH ? ['earn.step1', 'earn.step2', 'earn.step3'] : ['earn.step1', 'earn.step2']) as Key[]).map((k, i) => (
             <Row key={k} style={{ gap: 12, alignItems: 'flex-start' }}>
               <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={{ fontFamily: fonts.heavy, fontSize: 13, color: colors.ink }}>{i + 1}</Text>
@@ -194,7 +195,7 @@ export function EarnSheet({ onClose }: { onClose: () => void }) {
 
         {cs && (cs.people || cs.clips) ? <CreatorNumbers c={cs} /> : null}
 
-        <View style={{ gap: 10 }}>
+        {CASH ? <View style={{ gap: 10 }}>
           <H2>{t('earn.clipsTitle')}</H2>
           <Body>{t('earn.clipsLead', { rate: money(CLIP.rate), tr: money(CLIP.rateTr), min: num(CLIP.minViews) })}</Body>
           <Small>{t('earn.clipsExample', { amount: money(example) })}</Small>
@@ -214,7 +215,7 @@ export function EarnSheet({ onClose }: { onClose: () => void }) {
               {c.status === 'approved' ? <Bold>{money(c.cents)}</Bold> : null}
             </Row>
           ))}
-        </View>
+        </View> : null}
 
         {S.example ? null : friend == null ? (
           <LinkButton label={t('earn.haveCode')} onPress={() => setFriend('')} style={{ alignSelf: 'center' }} />
@@ -225,7 +226,7 @@ export function EarnSheet({ onClose }: { onClose: () => void }) {
           </Card>
         )}
 
-        <LinkButton label={t('earn.rules')} onPress={() => Linking.openURL(`${SITE}/partner.html#${getLang()}`)} style={{ color: colors.dim, alignSelf: 'center' }} />
+        {CASH ? <LinkButton label={t('earn.rules')} onPress={() => Linking.openURL(`${SITE}/partner.html#${getLang()}`)} style={{ color: colors.dim, alignSelf: 'center' }} /> : null}
       </Stack>
       {details ? <EarningsSheet e={e ?? null} onClose={() => { setDetails(false); load(); }} /> : null}
     </Sheet>

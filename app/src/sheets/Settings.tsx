@@ -18,6 +18,7 @@ import { MyCoachSection } from './Coach';
 import { AdminClips } from './Earn';
 import { AdminGrowth } from './Growth';
 import { AdminPayouts } from './Partner';
+import { CASH } from '../partner';
 import { ManageSubscription } from './Pro';
 import { MyStudioSection } from './Studio';
 import { RoutinesEditSheet } from './Routines';
@@ -238,15 +239,15 @@ export function SettingsSheet({ onClose, onOpen, initial }: { onClose: () => voi
         </Group>
 
         <Group title={t('set.g.account')}>
-          {S.example ? null : <MenuRow icon="gift" label={t('earn.title')} value={t('earn.row')} onPress={() => go('earn')} accent />}
+          {S.example ? null : <MenuRow icon="gift" label={t(CASH ? 'earn.title' : 'invite.title')} value={t(CASH ? 'earn.row' : 'invite.row')} onPress={() => go('earn')} accent />}
           <MenuRow icon="star" label="ODDO Pro" value={tier === 'free' ? t('set.proSee') : t('set.proActive')} onPress={() => go('pro')} accent={tier === 'free'} />
           {liveSub(sub) || sub?.status === 'paused' ? <MenuRow icon="calendar" label={t('manage.title')} value={t('manage.row')} onPress={() => setPage('subscription')} /> : null}
           {S.example ? null : <MenuRow icon="gift" label={t('idea.row')} value={t('idea.rowSub')} onPress={() => go('idea')} />}
           {HELP ? <MenuRow icon="coach" label={t('help.row')} value={t('help.value')} onPress={() => Linking.openURL(`https://wa.me/${HELP}?text=${encodeURIComponent(t('help.text'))}`)} /> : null}
           {S.example ? null : <MenuRow icon="shield" label={t('acc.cta')} value={acc?.email ? '✓' : t('set.notSaved')} onPress={() => go('account')} />}
-          {admin ? <MenuRow icon="briefcase" label={t('payouts.title')} value="" onPress={() => setPage('payouts')} /> : null}
+          {admin && CASH ? <MenuRow icon="briefcase" label={t('payouts.title')} value="" onPress={() => setPage('payouts')} /> : null}
           {admin ? <MenuRow icon="flame" label={t('growth.title')} value="" onPress={() => setPage('growth')} /> : null}
-          {admin ? <MenuRow icon="video" label={t('clips.title')} value="" onPress={() => setPage('clips')} /> : null}
+          {admin && CASH ? <MenuRow icon="video" label={t('clips.title')} value="" onPress={() => setPage('clips')} /> : null}
           {admin ? <MenuRow icon="star" label={t('idea.adminTitle')} value="" onPress={() => setPage('ideas')} /> : null}
           <MenuRow icon="settings" label={t('set.more')} value="" onPress={() => setPage('account')} />
         </Group>

@@ -15,6 +15,7 @@ import { useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { Body, Bold, Button, Card, Eyebrow, Field, H2, LinkButton, Muted, Row, Sheet, Small, Stack, useToast } from '../ui/kit';
 import { EarningsCard } from './Partner';
+import { CASH } from '../partner';
 
 const errText = (e: unknown) => {
   const c = e instanceof CoachError ? e.code : 'failed';
@@ -202,7 +203,7 @@ export function CoachSheet({ onClose }: { onClose: () => void }) {
         <Stack gap={16}>
           <H2>{t('coach.introTitle')}</H2>
           <Stack gap={10}>
-            {(['coach.intro1', 'coach.intro2', 'coach.intro3', 'coach.intro4'] as Key[]).map(k => (
+            {(['coach.intro1', 'coach.intro2', 'coach.intro3', CASH ? 'coach.intro4' : 'invite.coach4'] as Key[]).map(k => (
               <Row key={k} style={{ gap: 10, alignItems: 'flex-start' }}>
                 <Text style={{ color: colors.accent, fontFamily: fonts.heavy, fontSize: 16 }}>✓</Text>
                 <Body style={{ flex: 1 }}>{t(k)}</Body>
@@ -211,7 +212,7 @@ export function CoachSheet({ onClose }: { onClose: () => void }) {
           </Stack>
           <Field label={t('coach.yourName')} value={name} onChangeText={setName} maxLength={40} />
           <Button label={busy ? '…' : t('coach.become')} disabled={busy} onPress={start} />
-          <Small style={{ textAlign: 'center' }}>{t('coach.freeNow')}</Small>
+          <Small style={{ textAlign: 'center' }}>{t(CASH ? 'coach.freeNow' : 'invite.coachFree')}</Small>
         </Stack>
       ) : (
         <Stack gap={16}>
@@ -224,7 +225,7 @@ export function CoachSheet({ onClose }: { onClose: () => void }) {
               <Button small variant="ghost" label={t('coach.share')} onPress={() => share(me.code)} style={{ flex: 1 }} />
             </Row>
           </Card>
-          <EarningsCard />
+          {CASH ? <EarningsCard /> : null}
 
           <Row style={{ justifyContent: 'space-between' }}>
             <Eyebrow>{t('coach.clients')}</Eyebrow>
