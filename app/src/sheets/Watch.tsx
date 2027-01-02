@@ -12,6 +12,8 @@ import { Icon } from '../ui/icons';
 import { Bold, Button, Chip, Chips, Eyebrow, Field, H2, Muted, Row, Sheet, Small, Stack, Stat, useToast } from '../ui/kit';
 
 const TYPES: CardioType[] = ['gym', 'run', 'bike', 'walk', 'hiit', 'swim', 'other'];
+// An empty workout to fill in by hand, when the photo could not be read or the AI is not reachable.
+const BLANK: WatchWorkout = { type: 'run', name: '', min: 0, km: 0, kcal: 0, total: false, hr: 0, date: '', start: '', confidence: '' };
 const num = (v: string) => { const n = Number(v.replace(',', '.')); return n > 0 ? n : 0; };
 
 function errorText(e: unknown) {
@@ -44,7 +46,10 @@ export function WatchSheet({ onClose, onPro }: { onClose: () => void; onPro?: ()
       const r = await readWatch(img, getLang(), today);
       setW(r);
       setF({ type: r.type, min: r.min ? String(r.min) : '', km: r.km ? String(r.km).replace('.', getLang() === 'en' ? '.' : ',') : '', kcal: r.kcal ? String(r.kcal) : '', day: days.includes(r.date) ? r.date : today });
-    } catch (e) { setError(errorText(e)); }
+    } catch (e) {
+      // Never a dead end: the form opens empty, so the values from the watch can be typed in.
+      setError(errorText(e)); setW(BLANK); setF({ type: 'run', min: '', km: '', kcal: '', day: today });
+    }
     setLoading(false);
   };
 
@@ -80,6 +85,7 @@ export function WatchSheet({ onClose, onPro }: { onClose: () => void; onPro?: ()
           <Button label={t('watch.pickShot')} onPress={() => read('library')} />
           <Button variant="ghost" label={t('watch.takePhoto')} onPress={() => read('camera')} />
           <Small>{t('watch.tip')}</Small>
+          <Button variant="ghost" small label={t('watch.manual')} onPress={() => { setError(''); setW(BLANK); }} />
         </Stack>
       ) : null}
       {photo ? <Image source={{ uri: photo }} style={{ width: '100%', height: w ? 140 : 260, borderRadius: 16, backgroundColor: colors.surface2 }} resizeMode="contain" accessibilityLabel={t('watch.title')} /> : null}
@@ -88,10 +94,10 @@ export function WatchSheet({ onClose, onPro }: { onClose: () => void; onPro?: ()
       {error === t('food.err.upgrade') && onPro ? <Button variant="ghost" small label={t('pro.cta')} onPress={onPro} /> : null}
       {w && !loading ? (
         <Stack gap={14}>
-          <View style={{ gap: 4 }}>
+          {w.confidence || w.name ? <View style={{ gap: 4 }}>
             <Eyebrow>{t('watch.recognised')}{['high', 'medium', 'low'].includes(w.confidence) ? ` · ${t(`food.conf.${w.confidence}` as Key)}` : ''}</Eyebrow>
             <H2>{w.name || t(`cardio.${f.type}` as Key)}</H2>
-          </View>
+          </View> : null}
           <Chips>{TYPES.map(x => <Chip key={x} label={t(`cardio.${x}` as Key)} on={f.type === x} onPress={() => setF({ ...f, type: x })} />)}</Chips>
           <Row style={{ gap: 12, alignItems: 'flex-start' }}>
             <Field label={t('cardio.min')} value={f.min} onChangeText={v => setF({ ...f, min: v })} keyboardType="number-pad" placeholder="45" />
@@ -107,10 +113,9 @@ export function WatchSheet({ onClose, onPro }: { onClose: () => void; onPro?: ()
           </View>
           <Small>{training ? t('watch.countsTrain') : t('cardio.note')}</Small>
           <Button label={t('watch.save')} onPress={save} />
-          <Button variant="ghost" small label={t('watch.again')} onPress={() => { setW(null); setPhoto(''); }} />
+          <Button variant="ghost" small label={t('watch.again')} onPress={() => { setW(null); setPhoto(''); setError(''); }} />
         </Stack>
       ) : null}
-      {error && !loading ? <Button variant="ghost" small label={t('watch.again')} onPress={() => { setError(''); setPhoto(''); }} /> : null}
     </Sheet>
   );
 }

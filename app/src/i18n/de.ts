@@ -764,6 +764,7 @@ export const de = {
   'watch.trainDone': 'Training erledigt (Sportuhr)',
   'watch.trainDoneSub': 'Kalorien von deiner Uhr zählen',
   'watch.todayLink': 'Mit der Uhr trainiert? Foto eintragen',
+  'watch.manual': 'Ohne Foto selbst eintragen',
   'creator.title': 'Creator-Studio',
   'creator.lead': 'Dein Drehplan fürs Gym-Video von heute: Hook, Einstellungen, B-Roll, Text im Bild, Caption und Musik. Alles allein mit dem Handy drehbar.',
   'creator.styleLabel': 'Stil',

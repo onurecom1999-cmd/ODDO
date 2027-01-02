@@ -765,6 +765,7 @@ export const en: Record<Key, string> = {
   'watch.trainDone': 'Training done (sports watch)',
   'watch.trainDoneSub': 'Your watch calories count',
   'watch.todayLink': 'Trained with your watch? Log it by photo',
+  'watch.manual': 'Enter it yourself without a photo',
   'creator.title': 'Creator studio',
   'creator.lead': 'Your shot plan for today\'s gym video: hook, shots, B-roll, on-screen text, caption and music. All filmable alone with your phone.',
   'creator.styleLabel': 'Style',
