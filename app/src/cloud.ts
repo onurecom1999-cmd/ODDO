@@ -52,12 +52,16 @@ async function push(S: AppState) {
   // The quick start makes the name optional; teammates then see a short stand-in instead of an empty line.
   const row = { id, name: (S.profile!.name || `ODDO ${id.slice(0, 4).toUpperCase()}`).slice(0, 30), lang: S.lang || 'de', streak: streak(S), today_done: sc.done, today_all: sc.all, today_date: dayKey() };
   // Level, trophies and the leaderboard switch show on the person's community card.
-  const social = { level: levelInfo(S).n, trophies: (S.social?.trophies || []).map(x => x.id).slice(-60), boards: !S.social?.boardsOff };
+  const social = { level: levelInfo(S).n, trophies: (S.social?.trophies || []).map(x => x.id).slice(-60), boards: !S.social?.boardsOff, private: !!S.social?.private };
   const sig = JSON.stringify({ ...row, ...social });
   if (sig !== lastProfile) {
     let { error } = await supabase.from('profiles').upsert({ ...row, ...social });
     // Until the newest coach.sql has run, the new columns do not exist yet: keep the old sync working.
-    if (error && /column|schema cache/i.test(error.message)) ({ error } = await supabase.from('profiles').upsert(row));
+    if (error && /column|schema cache/i.test(error.message)) {
+      const { private: _p, ...older } = social; // eslint-disable-line @typescript-eslint/no-unused-vars
+      ({ error } = await supabase.from('profiles').upsert({ ...row, ...older }));
+      if (error && /column|schema cache/i.test(error.message)) ({ error } = await supabase.from('profiles').upsert(row));
+    }
     if (!error) { lastProfile = sig; sendSource(); }
   }
   await pushBoard(S, row.streak);

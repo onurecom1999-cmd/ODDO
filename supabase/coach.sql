@@ -1595,9 +1595,18 @@ language sql stable security definer set search_path = public as $$
         and exists (select 1 from follows where follower = u and followee = auth.uid()))
     or exists (select 1 from group_members a join group_members b on a.group_id = b.group_id where a.user_id = auth.uid() and b.user_id = u)
 $$;
+-- Like Strava (Onur, 2027-01-02): whoever follows you sees your workouts, unless your profile is private.
+-- A private profile shows them only to friends (follow each other or share a group). Messages stay friends-only.
+alter table public.profiles add column if not exists private boolean not null default false;
+create or replace function public.sees(u uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_close(u)
+    or (exists (select 1 from follows where follower = auth.uid() and followee = u)
+        and not coalesce((select private from profiles where id = u), false))
+$$;
 create or replace function public.can_see_post(p uuid) returns boolean
 language sql stable security definer set search_path = public as $$
-  select exists (select 1 from posts where id = p and not hidden and not public.blocked_either(user_id) and (visibility = 'public' or public.is_close(user_id)))
+  select exists (select 1 from posts where id = p and not hidden and not public.blocked_either(user_id) and (visibility = 'public' or public.sees(user_id)))
 $$;
 -- Whose posts the "Friends" feed shows: people you follow and people from your groups.
 create or replace function public.in_circle(u uuid) returns boolean
@@ -1671,7 +1680,7 @@ $$;
 create or replace function public.profile_card(p_user uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select jsonb_build_object(
-    'id', p.id, 'name', coalesce(nullif(p.name, ''), '…'), 'level', p.level, 'avatar', p.avatar, 'close', public.is_close(p.id), 'streak', p.streak, 'trophies', p.trophies,
+    'id', p.id, 'name', coalesce(nullif(p.name, ''), '…'), 'level', p.level, 'avatar', p.avatar, 'close', public.is_close(p.id), 'private', p.private, 'streak', p.streak, 'trophies', p.trophies,
     'followers', (select count(*) from follows where followee = p.id),
     'following', (select count(*) from follows where follower = p.id),
     'i_follow', exists (select 1 from follows where follower = auth.uid() and followee = p.id),
@@ -1761,9 +1770,9 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 revoke execute on function public.feed_page(text, timestamptz, uuid), public.post_likers(uuid), public.profile_card(uuid), public.people(text),
-  public.my_alerts(), public.board_top(text, text, text), public.is_close(uuid), public.in_circle(uuid), public.same_studio(uuid) from public, anon;
+  public.my_alerts(), public.board_top(text, text, text), public.is_close(uuid), public.in_circle(uuid), public.same_studio(uuid), public.sees(uuid) from public, anon;
 grant execute on function public.feed_page(text, timestamptz, uuid), public.post_likers(uuid), public.profile_card(uuid), public.people(text),
-  public.my_alerts(), public.board_top(text, text, text), public.is_close(uuid), public.in_circle(uuid), public.same_studio(uuid) to authenticated;
+  public.my_alerts(), public.board_top(text, text, text), public.is_close(uuid), public.in_circle(uuid), public.same_studio(uuid), public.sees(uuid) to authenticated;
 
 -- ---------- direct messages ----------
 -- People who are friends (follow each other or share a group) can write to each other. Blocking ends it.
