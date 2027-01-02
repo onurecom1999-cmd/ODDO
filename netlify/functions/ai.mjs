@@ -55,7 +55,7 @@ If no nutrition table can be read, answer {"name":""}.` },
   // A workout summary on a sports watch or its phone app (Apple Watch, Garmin, Samsung, Fitbit, Polar, Huawei, Whoop …): log it without typing.
   if (task === 'watch') return [
     { type: 'image', source: imageSource(b.image) },
-    { type: 'text', text: `This is a photo of a sports watch or a screenshot of a fitness app showing a workout (e.g. Apple Watch / Apple Fitness, Garmin Connect, Samsung Health, Fitbit, Polar, Huawei Health, Whoop, Strava). Read the workout.
+    { type: 'text', text: `This is a photo of a sports watch, of a treadmill or other gym machine display, or a screenshot of a fitness app showing a workout (e.g. Apple Watch / Apple Fitness, Garmin Connect, Samsung Health, Fitbit, Polar, Huawei Health, Whoop, Strava). Read the workout.
 - type: run (also treadmill, trail), bike (also indoor cycling, spinning), walk (also hiking), swim, gym (strength, functional strength, weightlifting, core), hiit (intervals, crossfit, bootcamp, kickboxing) or other (yoga, football, tennis, dance, rowing, elliptical, stair stepper and everything else).
 - name: the workout name as shown, translated to ${lang}, max 30 characters.
 - min: total workout time in minutes (round; "0:52:13" = 52, "1:05:40" = 66).

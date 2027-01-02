@@ -257,10 +257,10 @@ function Main() {
         </View>
       </View>
       {sheet === 'train' ? <TrainSheet onClose={close} /> : null}
-      {sheet?.startsWith('cardio') && !sheet.endsWith(':live') ? <CardioSheet onClose={close} initialType={(sheet.split(':')[1] || 'run') as CardioType} onLive={type => setSheet(`cardio:${type}:live`)} onWatch={() => setSheet('watch')} /> : null}
-      {sheet?.startsWith('cardio') && sheet.endsWith(':live') ? <LiveRecord onClose={close} onManual={type => setSheet(`cardio:${type}`)} type={(sheet.split(':')[1] || 'run') as CardioType} /> : null}
+      {sheet?.startsWith('cardio') && !sheet.endsWith(':live') ? <CardioSheet onClose={close} initialType={(sheet.split(':')[1] || 'run') as CardioType} initialMin={Number(sheet.split(':')[2]) || undefined} onLive={type => setSheet(`cardio:${type}:live`)} onWatch={type => setSheet(`watch:${type}`)} /> : null}
+      {sheet?.startsWith('cardio') && sheet.endsWith(':live') ? <LiveRecord onClose={close} onManual={(type, min) => setSheet(min ? `cardio:${type}:${min}` : `cardio:${type}`)} onWatch={type => setSheet(`watch:${type}`)} type={sheet.split(':')[1] === 'last' ? undefined : (sheet.split(':')[1] || 'run') as CardioType} /> : null}
       {sheet === 'forecast' ? <ForecastSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
-      {sheet === 'watch' ? <WatchSheet onClose={close} onPro={() => setSheet('pro')} /> : null}
+      {sheet?.startsWith('watch') ? <WatchSheet onClose={close} onPro={() => setSheet('pro')} type={(sheet.split(':')[1] || undefined) as CardioType | undefined} /> : null}
       {sheet === 'reward' ? <RewardSheet onClose={() => { close(); askReview(); }} /> : null}
       {sheet?.startsWith('settings') ? <SettingsSheet initial={sheet.split(':')[1] as SettingsPage | undefined} onClose={close} onOpen={open} /> : null}
       {sheet === 'pro' ? <ProSheet onClose={close} /> : null}

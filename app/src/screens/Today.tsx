@@ -100,7 +100,7 @@ export function Today({ onOpen, studioTick = 0 }: { onOpen: (sheet: string) => v
   const quick: { icon: IconName; label: string; go: () => void }[] = [
     { icon: 'food', label: t('today.qFood'), go: () => onOpen('food') },
     { icon: 'train', label: t('today.qTrain'), go: () => onOpen('train') },
-    { icon: 'run', label: t('today.qMove'), go: () => onOpen('cardio:run:live') },
+    { icon: 'run', label: t('today.qMove'), go: () => onOpen('cardio:last:live') },
     { icon: 'me', label: t('today.qWeight'), go: () => onOpen('weight') },
     { icon: 'clock', label: t('today.qFast'), go: () => onOpen('fast') },
   ];

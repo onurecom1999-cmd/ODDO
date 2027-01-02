@@ -1,14 +1,17 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Image, Pressable, Text, View } from 'react-native';
 import { post } from '../community';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
 import { cardioName, DISTANCE, pace } from '../logic/day';
 import type { DayCard } from '../logic/reward';
 import type { Cardio, CardioType } from '../logic/types';
 import { Route } from '../sheets/Cardio';
+import { pickWatchPhoto } from '../sheets/Watch';
 import { errText } from './Community';
 import { useApp } from '../state';
 import { Icon } from '../ui/icons';
+import { RunPhoto } from '../ui/RunPhoto';
+import { RunShare } from '../ui/RunShare';
 import { colors, fonts } from '../theme';
 import { Button, Card, Chip, Chips, Eyebrow, H1, LinkButton, Muted, Row, Sheet, Small, Stack, Stat, useToast } from '../ui/kit';
 
@@ -47,12 +50,13 @@ export function Activity({ onOpen }: { onOpen: (sheet: string) => void }) {
             <Text style={{ fontFamily: fonts.display, fontSize: 26, color: colors.ink, textTransform: 'uppercase' }}>{t('act.record')}</Text>
           </Pressable>
           <Muted style={{ textAlign: 'center' }}>{t(type === 'swim' ? 'act.recordSwim' : 'act.recordSub')}</Muted>
-          <Pressable accessibilityRole="button" onPress={() => onOpen('watch')} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.surface2 }}>
+          <Pressable testID="act-photo" accessibilityRole="button" onPress={async () => { if (await pickWatchPhoto()) onOpen(`watch:${type}`); }} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 16, backgroundColor: colors.surface2 }}>
             <Icon name="watch" size={26} color={colors.accent} />
             <View style={{ flex: 1 }}>
-              <Text style={{ fontFamily: fonts.bold, color: colors.text, fontSize: 16 }}>{t('watch.cta')}</Text>
-              <Small>{t('watch.ctaSub')}</Small>
+              <Text style={{ fontFamily: fonts.bold, color: colors.text, fontSize: 16 }}>{t('act.photoTitle')}</Text>
+              <Small>{t('act.photoSub')}</Small>
             </View>
+            <Text style={{ fontFamily: fonts.bold, color: colors.accent, fontSize: 14 }}>{t('act.photoGo')}</Text>
           </Pressable>
           <LinkButton label={t('act.manual')} onPress={() => onOpen(`cardio:${type}`)} style={{ alignSelf: 'center' }} />
         </Stack>
@@ -91,7 +95,12 @@ function ActivityRow({ e, onPress }: { e: Entry; onPress: () => void }) {
             <Text style={{ fontFamily: fonts.bold, color: colors.text, fontSize: 16 }}>{cardioName(e.c)}</Text>
             <Small>{when(e)}</Small>
           </Row>
-          {e.c.route && e.c.route.length > 1 ? <Route points={e.c.route} height={110} /> : null}
+          {e.c.route && e.c.route.length > 1 || e.c.img ? (
+            <Row style={{ gap: 8 }}>
+              {e.c.route && e.c.route.length > 1 ? <View style={{ flex: 1 }}><Route points={e.c.route} height={110} /></View> : null}
+              {e.c.img ? <Image source={{ uri: e.c.img }} resizeMode="cover" style={[{ height: 110, borderRadius: 16, backgroundColor: colors.surface2 }, e.c.route && e.c.route.length > 1 ? { width: 110 } : { flex: 1 }]} /> : null}
+            </Row>
+          ) : null}
           <Row style={{ gap: 18 }}>
             <Text style={{ fontFamily: fonts.display, fontSize: 22, color: colors.text }}>{headline(e.c)}</Text>
             {e.c.km ? <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{clock(e.c.min)}</Text> : <Text style={{ fontFamily: fonts.bold, color: colors.muted }}>{fmt(e.c.kcal)} kcal</Text>}
@@ -108,7 +117,13 @@ function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [photo, setPhoto] = useState(e.c.img);
+  const [img, setImg] = useState(false);
   const p = pace(e.c);
+  const changePhoto = (img: string | undefined) => {
+    setPhoto(img);
+    update(d => { const c = d.log[e.key]?.cardio[e.i]; if (!c) return; if (img) c.img = img; else delete c.img; });
+  };
   const share = async () => {
     const card: DayCard = {
       day: `${cardioName(e.c)} · ${when(e)}`.toLocaleUpperCase(LOCALE[getLang()]),
@@ -132,7 +147,10 @@ function ActivitySheet({ e, onClose }: { e: Entry; onClose: () => void }) {
           <Stat label={e.c.watch ? t('watch.kcal') : t('cardio.burn')} value={`${fmt(e.c.kcal)} kcal`} />
           {e.c.hr ? <Stat label={t('watch.hr')} value={`${e.c.hr} bpm`} /> : null}
         </View>
-        <Button label={t('act.share')} onPress={share} disabled={busy} />
+        <RunPhoto value={photo} onChange={changePhoto} />
+        <Button label={t('act.shareImage')} onPress={() => setImg(true)} />
+        <Button variant="ghost" label={t('act.share')} onPress={share} disabled={busy} />
+        {img ? <RunShare c={{ ...e.c, img: photo }} onClose={() => setImg(false)} /> : null}
         {asking ? (
           <Row style={{ gap: 10 }}>
             <Button small variant="ghost" style={{ flex: 1 }} label={t('plan.cancel')} onPress={() => setAsking(false)} />
