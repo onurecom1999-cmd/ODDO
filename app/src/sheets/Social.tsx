@@ -86,7 +86,7 @@ export function ProfileSheet({ user, onClose, renderPosts, onMessage }: { user: 
               {p.close && onMessage ? <View style={{ flex: 1 }}><Button small variant="ghost" label={t('dm.write')} onPress={() => onMessage(p.id, p.name)} /></View> : null}
             </Row>
           ) : null}
-          {p.id !== me && p.i_follow && !p.follows_me ? <Small>{t('feed.oneWay')}</Small> : null}
+          {p.id !== me && p.private && !p.close ? <Small>{t('feed.isPrivate')}</Small> : null}
           {p.trophies.length ? (
             <Stack gap={10}>
               <Bold>{t('feed.trophyCase')}</Bold>
@@ -199,12 +199,14 @@ export function AlertsSheet({ list, onClose, onOpen }: { list: C.Alert[]; onClos
 export function SocialSettingsSheet({ onClose }: { onClose: () => void }) {
   const { S, update } = useApp();
   const auto = S.social?.auto !== false, boards = !S.social?.boardsOff;
-  const set = (k: 'auto' | 'boardsOff', v: boolean) => update(d => { d.social = { ...d.social, [k]: v }; });
+  const priv = !!S.social?.private;
+  const set = (k: 'auto' | 'boardsOff' | 'private', v: boolean) => update(d => { d.social = { ...d.social, [k]: v }; });
   return (
     <Sheet visible title={t('feed.privacy')} onClose={onClose}>
       <Stack gap={16}>
         <Toggle title={t('feed.autoT')} sub={t('feed.autoSub')} on={auto} onChange={v => set('auto', v)} />
         <Toggle title={t('feed.boardsT')} sub={t('feed.boardsSub')} on={boards} onChange={v => set('boardsOff', !v)} />
+        <Toggle title={t('feed.privateT')} sub={t('feed.privateSub')} on={priv} onChange={v => set('private', v)} />
         <Card><Small style={{ color: colors.text }}>{t('feed.never')}</Small></Card>
       </Stack>
     </Sheet>

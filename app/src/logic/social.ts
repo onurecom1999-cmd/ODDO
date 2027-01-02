@@ -16,6 +16,8 @@ export type Social = {
   posted?: string[];
   // Not shown in leaderboards.
   boardsOff?: boolean;
+  // Private profile: only friends (follow each other or share a group) see workouts; followers don't.
+  private?: boolean;
   // Monthly challenges the person joined ("2027-01:train12").
   joined?: string[];
   trophies?: Trophy[];

@@ -135,7 +135,7 @@ export async function likers(postId: string): Promise<Person[]> {
   if (error) fail(error);
   return data as Person[];
 }
-export type ProfileCard = { id: string; name: string; avatar?: string | null; close?: boolean; level: number; streak: number; trophies: string[]; followers: number; following: number; i_follow: boolean; follows_me: boolean; posts: number };
+export type ProfileCard = { id: string; name: string; avatar?: string | null; close?: boolean; private?: boolean; level: number; streak: number; trophies: string[]; followers: number; following: number; i_follow: boolean; follows_me: boolean; posts: number };
 export async function profileCard(user: string): Promise<ProfileCard | null> {
   const { sb } = await db();
   const { data, error } = await sb.rpc('profile_card', { p_user: user });
