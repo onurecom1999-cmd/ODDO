@@ -1,6 +1,6 @@
 import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { useEffect, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { Modal, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GpsStatus, guessSpot, lastSpot, Point, rememberSpot, roughSpot, thin, track, Tracker } from '../gps';
 import { fmt, getLang, Key, LOCALE, t } from '../i18n';
@@ -33,6 +33,7 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
   const { S, update } = useApp();
   const toast = useToast();
   const insets = useSafeAreaInsets();
+  const { height: screenH } = useWindowDimensions();
   const [phase, setPhase] = useState<'on' | 'paused' | 'done'>('on');
   const [route, setRoute] = useState<Point[]>([]);
   const [here, setHere] = useState<Point | null>(null);
@@ -118,7 +119,10 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
   ];
 
   const pill = { search: [colors.warn, t('live.gpsSearch')], good: [colors.accent, t('live.gpsGood')], weak: [colors.warn, t('live.gpsWeak')], denied: [colors.bad, t('live.gpsDenied')] }[status];
-  const mapH = phase === 'done' ? 300 : 360;
+  // The map gives way so the numbers and the big Pause button fit on the screen without scrolling
+  // (Safari's bars leave an iPhone about 660 px).
+  const short = screenH < 760;
+  const mapH = Math.max(170, Math.min(phase === 'done' ? 300 : 360, screenH - insets.top - insets.bottom - (short ? 450 : 500)));
 
   return (
     <Modal visible animationType="slide" onRequestClose={() => (phase === 'done' ? onClose() : setAsking(true))}>
@@ -158,7 +162,7 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
               </Text>
             </Row>
             <View style={{ alignItems: 'center' }}>
-              <Text style={{ fontFamily: fonts.display, fontSize: 96, lineHeight: 104, color: colors.text }}>{comma(km)}</Text>
+              <Text style={{ fontFamily: fonts.display, fontSize: short ? 76 : 96, lineHeight: short ? 84 : 104, color: colors.text }}>{comma(km)}</Text>
               <Text style={{ fontFamily: fonts.bold, fontSize: 13, letterSpacing: 2, color: colors.muted }}>{t('live.km')}</Text>
             </View>
             {phase === 'done' ? (
@@ -171,16 +175,7 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
             )}
             {phase === 'done' ? <Grid items={[tiles2[0]]} /> : null}
 
-            {phase === 'on' ? (
-              <View style={{ alignItems: 'center', marginTop: 4 }}>
-                <Round label={t('cardio.pause')} onPress={pause} />
-              </View>
-            ) : phase === 'paused' ? (
-              <Row style={{ justifyContent: 'center', gap: 28, marginTop: 4 }}>
-                <Round label={t('cardio.resume')} onPress={resume} />
-                <Round label={t('cardio.stop')} onPress={finish} ghost />
-              </Row>
-            ) : (
+            {phase !== 'done' ? null : (
               <View style={{ gap: 12 }}>
                 <RunPhoto value={photo} onChange={setPhoto} />
                 <Button label={t('live.save')} onPress={save} />
@@ -207,6 +202,21 @@ export function LiveRecord({ type, onClose, onManual, onWatch }: { type: CardioT
             ) : null}
           </View>
         </ScrollView>
+        {/* Pause / Weiter / Beenden stay at the bottom edge, so they are never scrolled away or behind the browser bar. */}
+        {phase !== 'done' ? (
+          <View style={{ paddingTop: 12, paddingBottom: insets.bottom + 12, backgroundColor: colors.bg, borderTopWidth: 1, borderColor: colors.line }}>
+            {phase === 'on' ? (
+              <View style={{ alignItems: 'center' }}>
+                <Round label={t('cardio.pause')} onPress={pause} />
+              </View>
+            ) : (
+              <Row style={{ justifyContent: 'center', gap: 28 }}>
+                <Round label={t('cardio.resume')} onPress={resume} />
+                <Round label={t('cardio.stop')} onPress={finish} ghost />
+              </Row>
+            )}
+          </View>
+        ) : null}
         <ToastHost />
       </View>
     </Modal>
@@ -230,7 +240,7 @@ function Grid({ items, big }: { items: [string, string, string][]; big?: boolean
 
 function Round({ label, onPress, ghost }: { label: string; onPress: () => void; ghost?: boolean }) {
   return (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ width: 96, height: 96, borderRadius: 48, alignItems: 'center', justifyContent: 'center', backgroundColor: ghost ? 'transparent' : colors.accent, borderWidth: 2, borderColor: ghost ? colors.text : colors.accent }}>
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', backgroundColor: ghost ? 'transparent' : colors.accent, borderWidth: 2, borderColor: ghost ? colors.text : colors.accent }}>
       <Text style={{ fontFamily: fonts.display, fontSize: 20, color: ghost ? colors.text : colors.ink, textTransform: 'uppercase' }}>{label}</Text>
     </Pressable>
   );
