@@ -10,6 +10,7 @@ import { useApp } from '../state';
 import { colors, fonts } from '../theme';
 import { Badge, Body, Bold, Button, Card, Chip, Chips, Eyebrow, LinkButton, Muted, Row, Sheet, Small, Stack, useToast } from '../ui/kit';
 import { useInvite } from './Earn';
+import { CASH } from '../partner';
 
 type Shot = { time: string; shot: string; broll: string; text: string };
 export type VideoPlan = { title: string; hook: string; shots: Shot[]; caption: string; hashtags: string[]; music: string; tips: string[]; template?: string };
@@ -164,8 +165,8 @@ export function CreatorSheet({ onClose, onPro, onEarn }: { onClose: () => void; 
               <Card style={{ gap: 8, borderColor: colors.accent }}>
                 <Eyebrow>{t('creator.endCard')}</Eyebrow>
                 <Text style={{ fontFamily: fonts.display, fontSize: 28, color: colors.accent }}>ODDO · {t('creator.endCode', { code })}</Text>
-                <Small>{t('creator.endSub')}</Small>
-                <LinkButton label={t('creator.earn')} onPress={onEarn} />
+                <Small>{t(CASH ? 'creator.endSub' : 'invite.endSub')}</Small>
+                {CASH ? <LinkButton label={t('creator.earn')} onPress={onEarn} /> : null}
               </Card>
             ) : null}
             <Card>

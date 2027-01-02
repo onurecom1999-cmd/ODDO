@@ -13,7 +13,7 @@ import { EarningsCard } from './Partner';
 import { QR } from '../ui/QR';
 import { Scanner } from '../ui/Scanner';
 import { CoachError, joinCoach } from '../coach';
-import { INVITE_RE, redeemInvite } from '../partner';
+import { CASH, INVITE_RE, redeemInvite } from '../partner';
 import { CoachSheet } from './Coach';
 import { Avatar, MEN, QrIcon, useLoop, WelcomeFlash, WOMEN } from '../ui/studioBits';
 
@@ -373,7 +373,7 @@ export function StudioAdminSheet({ onClose }: { onClose: () => void }) {
         <Stack gap={16}>
           <H2>{t('studio.introTitle')}</H2>
           <Stack gap={10}>
-            {(['studio.intro1', 'studio.intro2', 'studio.intro3', 'studio.intro4'] as Key[]).map(k => (
+            {(['studio.intro1', 'studio.intro2', 'studio.intro3', CASH ? 'studio.intro4' : 'invite.studio4'] as Key[]).map(k => (
               <Row key={k} style={{ gap: 10, alignItems: 'flex-start' }}>
                 <Text style={{ color: colors.accent, fontFamily: fonts.heavy, fontSize: 16 }}>✓</Text>
                 <Body style={{ flex: 1 }}>{t(k)}</Body>
@@ -386,7 +386,7 @@ export function StudioAdminSheet({ onClose }: { onClose: () => void }) {
             <View style={{ flex: 1 }}><Field label={t('studio.capacity')} value={cap} onChangeText={setCap} keyboardType="number-pad" /></View>
           </Row>
           <Button label={busy ? '…' : t('studio.create')} disabled={busy} onPress={create} />
-          <Small style={{ textAlign: 'center' }}>{t('studio.freeNow')}</Small>
+          <Small style={{ textAlign: 'center' }}>{t(CASH ? 'studio.freeNow' : 'invite.studioFree')}</Small>
         </Stack>
       ) : (
         <Stack gap={16}>
@@ -473,7 +473,7 @@ function OverviewTab({ s }: { s: RunStudio }) {
           <Button small variant="ghost" label={t('coach.share')} style={{ flex: 1 }} onPress={() => Share.share({ message: text }).catch(() => {})} />
         </Row>
       </Card>
-      {s.role === 'admin' ? <EarningsCard /> : null}
+      {s.role === 'admin' && CASH ? <EarningsCard /> : null}
     </Stack>
   );
 }
