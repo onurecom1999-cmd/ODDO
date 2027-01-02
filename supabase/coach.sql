@@ -1584,3 +1584,159 @@ begin
 end $$;
 revoke execute on function public.submit_idea(text, text, text), public.my_ideas(), public.admin_ideas(), public.admin_set_idea(bigint, text) from public, anon;
 grant execute on function public.submit_idea(text, text, text), public.my_ideas(), public.admin_ideas(), public.admin_set_idea(bigint, text) to authenticated;
+
+-- ---------- feed v2: follows, respect, people, alerts (2027-01) ----------
+-- "Friends only" posts reach people who follow each other or share a group. Following someone alone shows only
+-- what they post publicly, so nobody can read a stranger's friends posts by following them.
+create or replace function public.is_close(u uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select u = auth.uid()
+    or (exists (select 1 from follows where follower = auth.uid() and followee = u)
+        and exists (select 1 from follows where follower = u and followee = auth.uid()))
+    or exists (select 1 from group_members a join group_members b on a.group_id = b.group_id where a.user_id = auth.uid() and b.user_id = u)
+$$;
+create or replace function public.can_see_post(p uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from posts where id = p and not hidden and not public.blocked_either(user_id) and (visibility = 'public' or public.is_close(user_id)))
+$$;
+-- Whose posts the "Friends" feed shows: people you follow and people from your groups.
+create or replace function public.in_circle(u uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select u = auth.uid()
+    or exists (select 1 from follows where follower = auth.uid() and followee = u)
+    or exists (select 1 from group_members a join group_members b on a.group_id = b.group_id where a.user_id = auth.uid() and b.user_id = u)
+$$;
+create or replace function public.same_studio(u uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (
+    select 1 from (select studio_id from studio_members where user_id = auth.uid() union select studio_id from studio_staff where user_id = auth.uid()) a
+    join (select studio_id, user_id from studio_members union select studio_id, user_id from studio_staff) b on a.studio_id = b.studio_id
+    where b.user_id = u)
+$$;
+
+alter table public.likes add column if not exists created_at timestamptz not null default now();
+alter table public.posts drop constraint if exists posts_kind_check;
+alter table public.posts add constraint posts_kind_check check (kind in ('day', 'run', 'pr', 'photo', 'workout', 'badge', 'year'));
+alter table public.profiles add column if not exists level int not null default 1;
+alter table public.profiles add column if not exists trophies jsonb not null default '[]';
+-- Off: the person does not show up in leaderboards.
+alter table public.profiles add column if not exists boards boolean not null default true;
+
+-- One page of the feed. p_scope: friends (people you follow + your groups), studio (your gym), all (everything you may see),
+-- user (one person's posts). Older pages with p_before.
+create or replace function public.feed_page(p_scope text, p_before timestamptz default null, p_user uuid default null)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x order by x.created_at desc), '[]') from (
+    select p.id, p.user_id, p.kind, p.card, p.body, p.image, p.visibility, p.created_at,
+      coalesce(nullif(pr.name, ''), '…') as name, pr.level,
+      (select count(*) from likes l where l.post_id = p.id) as likes,
+      exists (select 1 from likes l where l.post_id = p.id and l.user_id = auth.uid()) as liked,
+      (select count(*) from comments c where c.post_id = p.id and not public.blocked_either(c.user_id)) as comments,
+      (select coalesce(jsonb_agg(n), '[]') from (select coalesce(nullif(q.name, ''), '…') as n from likes l join profiles q on q.id = l.user_id
+        where l.post_id = p.id and not public.blocked_either(l.user_id) order by l.created_at desc limit 3) s) as likers
+    from posts p left join profiles pr on pr.id = p.user_id
+    where auth.uid() is not null and (p.user_id = auth.uid() or public.can_see_post(p.id))
+      and (p_before is null or p.created_at < p_before)
+      and case p_scope
+        when 'friends' then public.in_circle(p.user_id)
+        when 'studio' then public.same_studio(p.user_id)
+        when 'user' then p.user_id = p_user
+        else true end
+    order by p.created_at desc limit 25) x
+$$;
+
+-- Who gave respect to a post.
+create or replace function public.post_likers(p_post uuid)
+returns table (user_id uuid, name text, level int) language sql stable security definer set search_path = public as $$
+  select l.user_id, coalesce(nullif(pr.name, ''), '…'), pr.level from likes l join profiles pr on pr.id = l.user_id
+  where l.post_id = p_post and (public.can_see_post(p_post) or exists (select 1 from posts where id = p_post and user_id = auth.uid()))
+    and not public.blocked_either(l.user_id)
+  order by l.created_at desc limit 200
+$$;
+
+-- A person's card: level, streak, trophies, followers and whether you follow each other.
+create or replace function public.profile_card(p_user uuid) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'id', p.id, 'name', coalesce(nullif(p.name, ''), '…'), 'level', p.level, 'streak', p.streak, 'trophies', p.trophies,
+    'followers', (select count(*) from follows where followee = p.id),
+    'following', (select count(*) from follows where follower = p.id),
+    'i_follow', exists (select 1 from follows where follower = auth.uid() and followee = p.id),
+    'follows_me', exists (select 1 from follows where follower = p.id and followee = auth.uid()),
+    'posts', (select count(*) from posts where user_id = p.id and (p.id = auth.uid() or public.can_see_post(id))))
+  from profiles p where p.id = p_user and auth.uid() is not null and not public.blocked_either(p.id)
+$$;
+
+-- People you probably know: they follow you, share a group or your gym. Without a query: suggestions; with one: search by name.
+create or replace function public.people(p_q text default null)
+returns table (user_id uuid, name text, level int, streak int, why text) language sql stable security definer set search_path = public as $$
+  select p.id, coalesce(nullif(p.name, ''), '…'), p.level, p.streak,
+    case when exists (select 1 from follows where follower = p.id and followee = auth.uid()) then 'follows_you'
+         when exists (select 1 from group_members a join group_members b on a.group_id = b.group_id where a.user_id = auth.uid() and b.user_id = p.id) then 'group'
+         when public.same_studio(p.id) then 'studio' else 'other' end
+  from profiles p
+  where auth.uid() is not null and p.id <> auth.uid() and not public.blocked_either(p.id)
+    and not exists (select 1 from follows where follower = auth.uid() and followee = p.id)
+    and case when coalesce(trim(p_q), '') = '' then
+      exists (select 1 from follows where follower = p.id and followee = auth.uid())
+      or exists (select 1 from group_members a join group_members b on a.group_id = b.group_id where a.user_id = auth.uid() and b.user_id = p.id)
+      or public.same_studio(p.id)
+    else char_length(trim(p_q)) >= 2 and p.name ilike '%' || replace(replace(trim(p_q), '%', ''), '_', '') || '%' end
+  order by (exists (select 1 from follows where follower = p.id and followee = auth.uid())) desc, p.streak desc
+  limit 20
+$$;
+
+-- What happened around you: respect and comments on your posts, new followers. Newest first.
+create or replace function public.my_alerts()
+returns table (kind text, user_id uuid, name text, post_id uuid, body text, at timestamptz) language sql stable security definer set search_path = public as $$
+  select * from (
+    select 'like', l.user_id, coalesce(nullif(pr.name, ''), '…'), l.post_id, null::text, l.created_at
+      from likes l join posts p on p.id = l.post_id join profiles pr on pr.id = l.user_id
+      where p.user_id = auth.uid() and l.user_id <> auth.uid() and not public.blocked_either(l.user_id)
+    union all
+    select 'comment', c.user_id, coalesce(nullif(pr.name, ''), '…'), c.post_id, left(c.body, 80), c.created_at
+      from comments c join posts p on p.id = c.post_id join profiles pr on pr.id = c.user_id
+      where p.user_id = auth.uid() and c.user_id <> auth.uid() and not public.blocked_either(c.user_id)
+    union all
+    select 'follow', f.follower, coalesce(nullif(pr.name, ''), '…'), null, null, f.created_at
+      from follows f join profiles pr on pr.id = f.follower
+      where f.followee = auth.uid() and not public.blocked_either(f.follower)
+  ) a order by 6 desc limit 50
+$$;
+
+-- ---------- leaderboards and monthly challenges ----------
+-- The app writes each person's own numbers: best lift of the month, km of the month, workouts, streak,
+-- and progress in the monthly challenges ('ch:<id>'). Read only through board_top.
+create table if not exists public.board (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  metric text not null check (metric ~ '^[a-z0-9:_]{2,40}$'),
+  period text not null check (period ~ '^[0-9a-z-]{3,10}$'),
+  value numeric not null check (value >= 0 and value < 100000),
+  detail jsonb not null default '{}',
+  updated_at timestamptz not null default now(),
+  primary key (user_id, metric, period)
+);
+create index if not exists board_metric on public.board (metric, period, value desc);
+alter table public.board enable row level security;
+drop policy if exists "board: own" on public.board;
+create policy "board: own" on public.board for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- Top 50 of a board plus your own place. p_scope: friends, studio or all. total = everyone on that board in the scope.
+create or replace function public.board_top(p_metric text, p_period text, p_scope text)
+returns table (user_id uuid, name text, level int, value numeric, detail jsonb, place bigint, total bigint)
+language sql stable security definer set search_path = public as $$
+  with b as (
+    select b.user_id, coalesce(nullif(p.name, ''), '…') as name, p.level, b.value, b.detail,
+      rank() over (order by b.value desc) as place, count(*) over () as total
+    from board b join profiles p on p.id = b.user_id
+    where auth.uid() is not null and b.metric = p_metric and b.period = p_period and b.value > 0
+      and (p.boards or b.user_id = auth.uid()) and not public.blocked_either(b.user_id)
+      and case p_scope when 'friends' then public.in_circle(b.user_id) when 'studio' then public.same_studio(b.user_id) else true end
+  )
+  select * from b where place <= 50 or user_id = auth.uid() order by place, name
+$$;
+
+revoke execute on function public.feed_page(text, timestamptz, uuid), public.post_likers(uuid), public.profile_card(uuid), public.people(text),
+  public.my_alerts(), public.board_top(text, text, text), public.is_close(uuid), public.in_circle(uuid), public.same_studio(uuid) from public, anon;
+grant execute on function public.feed_page(text, timestamptz, uuid), public.post_likers(uuid), public.profile_card(uuid), public.people(text),
+  public.my_alerts(), public.board_top(text, text, text), public.is_close(uuid), public.in_circle(uuid), public.same_studio(uuid) to authenticated;

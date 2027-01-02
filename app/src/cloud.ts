@@ -1,5 +1,7 @@
 import { dayKey, dayScore, streak } from './logic/day';
 import type { AppState } from './logic/types';
+import { levelInfo } from './logic/level';
+import { boardRows } from './logic/social';
 import { sendSource } from './source';
 import { supabase } from './supabase';
 
@@ -21,7 +23,7 @@ export function userId(): Promise<string | null> {
 }
 
 // After signing in with email the cached id belongs to the old session.
-export function resetSession() { session = null; lastProfile = ''; }
+export function resetSession() { session = null; lastProfile = ''; lastBoard = ''; }
 
 // Photos stay on the device; the backup carries everything else.
 function withoutImages(S: AppState): AppState {
@@ -49,10 +51,26 @@ async function push(S: AppState) {
   const sc = dayScore(S, dayKey());
   // The quick start makes the name optional; teammates then see a short stand-in instead of an empty line.
   const row = { id, name: (S.profile!.name || `ODDO ${id.slice(0, 4).toUpperCase()}`).slice(0, 30), lang: S.lang || 'de', streak: streak(S), today_done: sc.done, today_all: sc.all, today_date: dayKey() };
-  const sig = JSON.stringify(row);
-  if (sig === lastProfile) return;
-  const { error } = await supabase.from('profiles').upsert(row);
-  if (!error) { lastProfile = sig; sendSource(); }
+  // Level, trophies and the leaderboard switch show on the person's community card.
+  const social = { level: levelInfo(S).n, trophies: (S.social?.trophies || []).map(x => x.id).slice(-60), boards: !S.social?.boardsOff };
+  const sig = JSON.stringify({ ...row, ...social });
+  if (sig !== lastProfile) {
+    let { error } = await supabase.from('profiles').upsert({ ...row, ...social });
+    // Until the newest coach.sql has run, the new columns do not exist yet: keep the old sync working.
+    if (error && /column|schema cache/i.test(error.message)) ({ error } = await supabase.from('profiles').upsert(row));
+    if (!error) { lastProfile = sig; sendSource(); }
+  }
+  await pushBoard(S, row.streak);
+}
+
+let lastBoard = '';
+async function pushBoard(S: AppState, streakNow: number) {
+  if (!supabase) return;
+  const rows = boardRows(S, streakNow);
+  const sig = JSON.stringify(rows);
+  if (!rows.length || sig === lastBoard) return;
+  const { error } = await supabase.from('board').upsert(rows.map(r => ({ ...r, updated_at: new Date().toISOString() })));
+  if (!error) lastBoard = sig;
 }
 
 // After signing in on a new device: the saved state, if there is one.

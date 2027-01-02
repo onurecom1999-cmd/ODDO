@@ -44,6 +44,11 @@ import { finishOAuth, savedLocally } from './src/account';
 import { restore } from './src/cloud';
 import { ProSheet } from './src/sheets/Pro';
 import { WeightSheet } from './src/sheets/Weight';
+import { BoardsSheet } from './src/sheets/Boards';
+import { MonthsSheet, TrophiesSheet } from './src/sheets/Months';
+import { YearSheet } from './src/sheets/Year';
+import { SocialSettingsSheet } from './src/sheets/Social';
+import { useAutoShare } from './src/social';
 import { LevelSheet, LevelUpSheet } from './src/sheets/Level';
 import { levelInfo } from './src/logic/level';
 import { BodySheet } from './src/sheets/Body';
@@ -202,6 +207,8 @@ function Main() {
   };
   // Once the free Pro week is over: what it brought, and the choice to keep Pro.
   useWeekOver(() => setSheet(s => s ?? 'weekover'));
+  // Workouts, runs and medals go to friends by themselves (can be switched off in the feed).
+  useAutoShare();
   const go = (next: Tab) => { setTab(next); scroll.current?.scrollTo({ y: 0, animated: false }); };
   return (
     <View style={{ flex: 1 }}>
@@ -269,6 +276,11 @@ function Main() {
       {sheet?.startsWith('business') ? <BusinessSheet initial={sheet === 'business' ? S.biz : undefined} onClose={() => { close(); setStudioTick(n => n + 1); }} /> : null}
       {sheet === 'coachchat' && S.coach ? <ChatSheet other={S.coach.id} title={S.coach.name} asCoach={false} onClose={close} /> : null}
       {sheet === 'weight' ? <WeightSheet onClose={close} /> : null}
+      {sheet?.startsWith('boards') ? <BoardsSheet initial={sheet.split(':').slice(1).join(':') || undefined} onClose={close} /> : null}
+      {sheet === 'months' ? <MonthsSheet onClose={close} onTrophies={() => setSheet('trophies')} /> : null}
+      {sheet === 'trophies' ? <TrophiesSheet onClose={close} onOpen={open} /> : null}
+      {sheet === 'year' ? <YearSheet onClose={close} /> : null}
+      {sheet === 'social' ? <SocialSettingsSheet onClose={close} /> : null}
       {sheet === 'level' ? <LevelSheet onClose={close} onRoutines={() => setSheet('settings:routines')} /> : null}
       {sheet === 'levelup' ? <LevelUpSheet onClose={close} /> : null}
       {sheet === 'weekly' ? <RewardSheet week onClose={close} /> : null}

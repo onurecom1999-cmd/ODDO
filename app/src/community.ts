@@ -1,5 +1,6 @@
 import { userId } from './cloud';
 import type { DayCard } from './logic/reward';
+import type { FeedCard } from './logic/social';
 import { supabase } from './supabase';
 
 // max_members above 30: a challenge group (campus or gym), where only its creator writes in the chat.
@@ -7,9 +8,12 @@ export type Group = { id: string; name: string; invite_code: string; max_members
 export type Member = { user_id: string; name: string; streak: number; today_done: number; today_all: number; today_date: string | null };
 export type Message = { id: number; user_id: string; kind: 'text' | 'nudge' | 'cheer'; body: string; to_user: string | null; created_at: string };
 export type Post = {
-  id: string; user_id: string; kind: 'day' | 'run' | 'pr' | 'photo'; card: Partial<DayCard>; body: string | null; image: string | null;
+  id: string; user_id: string; kind: PostKind; card: FeedCard; body: string | null; image: string | null;
   visibility: 'friends' | 'public'; created_at: string; name: string; likes: number; liked: boolean; comments: number;
+  level?: number; likers?: string[];
 };
+export type PostKind = 'day' | 'run' | 'pr' | 'photo' | 'workout' | 'badge' | 'year';
+export type Scope = 'friends' | 'studio' | 'all';
 export type Comment = { id: number; user_id: string; body: string; created_at: string; name: string };
 
 export class CommunityError extends Error {
@@ -88,9 +92,79 @@ export async function feed(scope: 'foryou' | 'friends'): Promise<Post[]> {
     comments: r.comments?.[0]?.count ?? 0,
   }));
 }
-export async function post(card: DayCard, body: string, visibility: 'friends' | 'public') {
+export async function post(card: DayCard | FeedCard, body: string, visibility: 'friends' | 'public', kind: PostKind = 'day', photo?: string) {
   const { sb } = await db();
-  const { error } = await sb.from('posts').insert({ kind: 'day', card, body: body.trim().slice(0, 500) || null, visibility });
+  const image = photo ? await upload(photo) : null;
+  const { error } = await sb.from('posts').insert({ kind, card, body: body.trim().slice(0, 500) || null, visibility, image });
+  if (error) fail(error);
+}
+// A photo for a post (a small JPEG as data URL or file URI) goes into the public posts bucket, in the person's own folder.
+async function upload(uri: string): Promise<string | null> {
+  try {
+    const { id, sb } = await db();
+    const blob = await (await fetch(uri)).blob();
+    const path = `${id}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.jpg`;
+    const { error } = await sb.storage.from('posts').upload(path, blob, { contentType: 'image/jpeg' });
+    if (error) return null;
+    return sb.storage.from('posts').getPublicUrl(path).data.publicUrl;
+  } catch { return null; }
+}
+
+// ---------- feed v2 ----------
+// One page of the feed from the server (needs the 2027-01 part of coach.sql). Falls back to the old query until then.
+export async function feedPage(scope: Scope | 'user', before?: string, user?: string): Promise<Post[]> {
+  const { sb } = await db();
+  const { data, error } = await sb.rpc('feed_page', { p_scope: scope, p_before: before ?? null, p_user: user ?? null });
+  if (error) {
+    if (/feed_page|function/.test(error.message) && scope !== 'user' && !before) return feed(scope === 'friends' ? 'friends' : 'foryou');
+    fail(error);
+  }
+  return (data || []) as Post[];
+}
+export type Person = { user_id: string; name: string; level?: number; streak?: number; why?: 'follows_you' | 'group' | 'studio' | 'other' };
+export async function likers(postId: string): Promise<Person[]> {
+  const { sb } = await db();
+  const { data, error } = await sb.rpc('post_likers', { p_post: postId });
+  if (error) fail(error);
+  return data as Person[];
+}
+export type ProfileCard = { id: string; name: string; level: number; streak: number; trophies: string[]; followers: number; following: number; i_follow: boolean; follows_me: boolean; posts: number };
+export async function profileCard(user: string): Promise<ProfileCard | null> {
+  const { sb } = await db();
+  const { data, error } = await sb.rpc('profile_card', { p_user: user });
+  if (error) fail(error);
+  return data as ProfileCard | null;
+}
+export async function people(q = ''): Promise<Person[]> {
+  const { sb } = await db();
+  const { data, error } = await sb.rpc('people', { p_q: q || null });
+  if (error) fail(error);
+  return data as Person[];
+}
+export async function follow(user: string, on: boolean) {
+  const { id, sb } = await db();
+  const { error } = on ? await sb.from('follows').insert({ followee: user }) : await sb.from('follows').delete().eq('follower', id).eq('followee', user);
+  if (error && !/duplicate/.test(error.message)) fail(error);
+}
+export type Alert = { kind: 'like' | 'comment' | 'follow'; user_id: string; name: string; post_id: string | null; body: string | null; at: string };
+export async function alerts(): Promise<Alert[]> {
+  const { sb } = await db();
+  const { data, error } = await sb.rpc('my_alerts');
+  if (error) fail(error);
+  return data as Alert[];
+}
+export type BoardRow = { user_id: string; name: string; level: number; value: number; detail: { kg?: number; reps?: number }; place: number; total: number };
+export async function boardTop(metric: string, period: string, scope: Scope): Promise<BoardRow[]> {
+  const { sb } = await db();
+  const { data, error } = await sb.rpc('board_top', { p_metric: metric, p_period: period, p_scope: scope });
+  if (error) fail(error);
+  return (data as BoardRow[]).map(r => ({ ...r, value: Number(r.value), place: Number(r.place), total: Number(r.total) }));
+}
+// The person's own board numbers; rows that dropped out (a new month) simply stay with their old period.
+export async function saveBoard(rows: { metric: string; period: string; value: number; detail: Record<string, unknown> }[]) {
+  const { id, sb } = await db();
+  if (!rows.length) return;
+  const { error } = await sb.from('board').upsert(rows.map(r => ({ ...r, user_id: id, updated_at: new Date().toISOString() })));
   if (error) fail(error);
 }
 export async function like(postId: string, on: boolean) {
