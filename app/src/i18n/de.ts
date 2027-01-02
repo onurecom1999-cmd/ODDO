@@ -381,7 +381,7 @@ export const de = {
   'cardio.resume': 'Weiter',
   'cardio.stop': 'Beenden',
   'cardio.gpsDenied': 'Ohne Standortfreigabe geht keine Live-Aufzeichnung. Trag Strecke und Dauer selbst ein.',
-  'cardio.gpsNote': 'Lass die App beim Aufzeichnen offen. Deine Strecke bleibt auf diesem Gerät.',
+  'cardio.gpsNote': 'Lass die App beim Aufzeichnen offen. Mit automatischem Teilen sehen deine Follower den Lauf danach, Anfang und Ende der Strecke bleiben versteckt.',
   'today.cardioDone': '{km} km · {min} min',
   // week, progress, strength
   'week.title': 'Deine Woche',
@@ -873,7 +873,7 @@ export const de = {
   'live.discardAsk': 'Aufzeichnung verwerfen? Sie wird nicht gespeichert.',
   'live.discardYes': 'Verwerfen',
   'live.tooShort': 'Noch keine Strecke aufgezeichnet.',
-  'live.keepOpen': 'Lass ODDO beim Aufzeichnen offen, der Bildschirm bleibt an. Deine Strecke bleibt auf diesem Gerät.',
+  'live.keepOpen': 'Lass ODDO beim Aufzeichnen offen, der Bildschirm bleibt an. Mit automatischem Teilen sehen alle, die dir folgen, den Lauf danach. Anfang und Ende deiner Strecke bleiben versteckt.',
   'live.ready': 'Bereit?',
   'live.readyGood': 'GPS ist bereit. Wähl deine Sportart und drück START, dann läuft die Zeit.',
   'live.readyWait': 'Wähl deine Sportart. Die Zeit startet erst, wenn du START drückst. Warte am besten, bis oben „GPS gut“ steht.',

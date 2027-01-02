@@ -382,7 +382,7 @@ export const en: Record<Key, string> = {
   'cardio.resume': 'Resume',
   'cardio.stop': 'Finish',
   'cardio.gpsDenied': 'Live recording needs location access. Enter distance and time yourself.',
-  'cardio.gpsNote': 'Keep the app open while recording. Your route stays on this device.',
+  'cardio.gpsNote': 'Keep the app open while recording. With auto-share on, your followers see the run afterwards, with the start and end of the route hidden.',
   'today.cardioDone': '{km} km · {min} min',
   // week, progress, strength
   'week.title': 'Your week',
@@ -874,7 +874,7 @@ export const en: Record<Key, string> = {
   'live.discardAsk': 'Discard this recording? It won\'t be saved.',
   'live.discardYes': 'Discard',
   'live.tooShort': 'No distance recorded yet.',
-  'live.keepOpen': 'Keep ODDO open while recording; the screen stays on. Your route stays on this device.',
+  'live.keepOpen': 'Keep ODDO open while recording; the screen stays on. With auto-share on, everyone who follows you sees the run afterwards. The start and end of your route stay hidden.',
   'live.ready': 'Ready?',
   'live.readyGood': 'GPS is ready. Pick your sport and press START to begin the clock.',
   'live.readyWait': 'Pick your sport. The clock only starts when you press START. Best wait until it says “GPS good” at the top.',

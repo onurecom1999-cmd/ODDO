@@ -59,7 +59,7 @@ export function CardioSheet({ onClose, initialType = 'run', initialMin, onLive, 
   );
 }
 
-// The route on a street map (the route itself stays on this device).
+// The route on a street map (shared to followers only through auto-share, start and end trimmed).
 export function Route({ points, height = 160 }: { points: Point[]; height?: number }) {
   return <RouteMap points={points} height={height} />;
 }
