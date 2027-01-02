@@ -1,8 +1,9 @@
 import type { Point } from '../gps';
 
 // map: the route on the street map · clean: numbers and route on a transparent background (a sticker for a story) ·
-// photo: the run's own photo, darkened, with the numbers centred on it.
-export type RunStyle = 'map' | 'clean' | 'photo';
+// photo: the run's own photo, darkened, with the numbers centred on it ·
+// mix: the whole map at 50 % over the photo (without a photo: see-through, so a photo can go under it in the story).
+export type RunStyle = 'map' | 'clean' | 'photo' | 'mix';
 export type Stat = { label: string; value: string; unit: string };
 export type RunShareData = {
   route: Point[];      // already without start and end (hideEnds)

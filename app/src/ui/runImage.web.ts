@@ -54,6 +54,21 @@ function logo(g: CanvasRenderingContext2D, x: number, y: number, size: number, a
   g.restore();
 }
 
+// The street map behind the route: whole zoom level, tiles scaled up to the exact fit (between 1× and 2×).
+async function tiles(g: CanvasRenderingContext2D, f: ReturnType<typeof fitRoute>, box: { x: number; y: number; w: number; h: number }) {
+  const z = Math.max(3, Math.min(17, Math.floor(Math.log2(f.k))));
+  const s = f.k / 2 ** z, T = 256 * s;
+  const left = f.cx * 2 ** z - (box.x + box.w / 2) / s, top = f.cy * 2 ** z - (box.y + box.h / 2) / s;
+  const n = 2 ** z, jobs: Promise<void>[] = [];
+  for (let tx = Math.floor(left / 256); tx <= Math.floor((left + SW / s) / 256); tx++) {
+    for (let ty = Math.max(0, Math.floor(top / 256)); ty <= Math.min(n - 1, Math.floor((top + SH / s) / 256)); ty++) {
+      const u = tileUrl(z, ((tx % n) + n) % n, ty);
+      if (u) jobs.push(load(u, true).then(img => { if (img) g.drawImage(img, (tx * 256 - left) * s, (ty * 256 - top) * s, T + 1, T + 1); }));
+    }
+  }
+  await Promise.all(jobs);
+}
+
 const spaced = (s: string) => s.split('').join(String.fromCharCode(8202));
 
 // The story image (1080×1920 PNG) drawn on a canvas. Returns null if the browser cannot draw it.
@@ -62,28 +77,26 @@ export async function runImage(d: RunShareData, style: RunStyle): Promise<Blob |
   const g = cv.getContext('2d'); if (!g) return null;
   try { await Promise.all(['120px Anton_400Regular', '34px Inter_800ExtraBold', '30px Inter_700Bold'].map(f => document.fonts.load(f))); } catch {}
   const centred = style !== 'map';
-  const box = centred ? ROUTE_BOX_CENTRED : { x: 120, y: 240, w: 840, h: 820 };
+  // mix: the whole map at 50 % over the photo (or over nothing, so a photo can go underneath in the story).
+  const mix = style === 'mix';
+  const box = mix ? { x: 160, y: 1220, w: 760, h: 230 } : centred ? ROUTE_BOX_CENTRED : { x: 120, y: 240, w: 840, h: 820 };
   const f = d.route.length > 1 ? fitRoute(d.route, box) : null;
 
   if (style === 'map') {
     g.fillStyle = '#1b1b19'; g.fillRect(0, 0, SW, SH);
-    if (f) {
-      // Whole zoom level with the tiles scaled up to the exact fit (between 1× and 2×).
-      const z = Math.max(3, Math.min(17, Math.floor(Math.log2(f.k))));
-      const s = f.k / 2 ** z, T = 256 * s;
-      const left = f.cx * 2 ** z - (box.x + box.w / 2) / s, top = f.cy * 2 ** z - (box.y + box.h / 2) / s;
-      const n = 2 ** z, jobs: Promise<void>[] = [];
-      for (let tx = Math.floor(left / 256); tx <= Math.floor((left + SW / s) / 256); tx++) {
-        for (let ty = Math.max(0, Math.floor(top / 256)); ty <= Math.min(n - 1, Math.floor((top + SH / s) / 256)); ty++) {
-          const u = tileUrl(z, ((tx % n) + n) % n, ty);
-          if (u) jobs.push(load(u, true).then(img => { if (img) g.drawImage(img, (tx * 256 - left) * s, (ty * 256 - top) * s, T + 1, T + 1); }));
-        }
-      }
-      await Promise.all(jobs);
-    }
+    if (f) await tiles(g, f, box);
     g.fillStyle = 'rgba(11,11,10,0.2)'; g.fillRect(0, 0, SW, SH);
     const gr = g.createLinearGradient(0, 1000, 0, 1400); gr.addColorStop(0, 'rgba(11,11,10,0)'); gr.addColorStop(1, 'rgba(11,11,10,0.95)');
     g.fillStyle = gr; g.fillRect(0, 1000, SW, SH - 1000);
+  } else if (mix) {
+    const img = d.img ? await load(d.img) : null;
+    if (img) { const sc = Math.max(SW / img.width, SH / img.height); g.drawImage(img, (SW - img.width * sc) / 2, (SH - img.height * sc) / 2, img.width * sc, img.height * sc); }
+    if (f) {
+      const layer = document.createElement('canvas'); layer.width = SW; layer.height = SH;
+      const lg = layer.getContext('2d');
+      if (lg) { lg.fillStyle = '#1b1b19'; lg.fillRect(0, 0, SW, SH); await tiles(lg, f, box); g.save(); g.globalAlpha = 0.5; g.drawImage(layer, 0, 0); g.restore(); }
+    }
+    if (img) { g.fillStyle = 'rgba(0,0,0,0.15)'; g.fillRect(0, 0, SW, SH); }
   } else if (style === 'photo') {
     g.fillStyle = colors.bg; g.fillRect(0, 0, SW, SH);
     const img = d.img ? await load(d.img) : null;
@@ -91,7 +104,7 @@ export async function runImage(d: RunShareData, style: RunStyle): Promise<Blob |
     g.fillStyle = 'rgba(0,0,0,0.38)'; g.fillRect(0, 0, SW, SH);
   }
 
-  if (f) line(g, d.route.map((_, i) => f.at(i)), centred ? 12 : 12, colors.accent, style === 'map' ? 'rgba(212,255,58,0.55)' : undefined);
+  if (f) line(g, d.route.map((_, i) => f.at(i)), mix ? 14 : 12, colors.accent, style === 'map' || mix ? 'rgba(212,255,58,0.55)' : undefined);
 
   g.save();
   if (centred) {

@@ -47,8 +47,10 @@ export function RunShare({ c, onClose, saved, onPhoto }: { c: Cardio; onClose: (
   const [img, setImg] = useState(c.img);
   const d = shareData({ ...c, img });
   // The photo look is always offered: without a photo yet, tapping it opens the picker, like Strava's "add photo".
-  const styles: RunStyle[] = [...(img ? ['photo' as const] : []), ...(d.route.length > 1 ? ['map' as const] : []), 'clean', ...(img ? [] : ['photo' as const])];
-  const [style, setStyle] = useState<RunStyle>(img ? 'photo' : styles[0]);
+  // mix (the whole map at 50 % over the photo) is ODDO's own look and comes first when there is a route.
+  const route = d.route.length > 1;
+  const styles: RunStyle[] = [...(route ? ['mix' as const] : []), ...(img ? ['photo' as const] : []), ...(route ? ['map' as const] : []), 'clean', ...(img ? [] : ['photo' as const])];
+  const [style, setStyle] = useState<RunStyle>(route ? 'mix' : img ? 'photo' : styles[0]);
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState('');
   const [w, setW] = useState(0);
@@ -102,18 +104,19 @@ export function RunShare({ c, onClose, saved, onPhoto }: { c: Cardio; onClose: (
     <Sheet visible title={saved ? t('share.saved') : t('share.title')} onClose={onClose}>
       <Stack gap={16}>
         {saved ? <Small style={{ textAlign: 'center' }}>{t('share.savedSub')}</Small> : null}
-        <Row style={{ gap: 6 }}>{styles.map(x => <Chip key={x} label={x === 'photo' && !img ? t('share.addPhoto') : t(`share.${x}` as Key)} on={style === x} onPress={() => (x === 'photo' && !img ? pick() : setStyle(x))} style={{ flex: 1, alignItems: 'center', paddingHorizontal: 4 }} />)}</Row>
+        <Row style={{ gap: 6, flexWrap: 'wrap' }}>{styles.map(x => <Chip key={x} label={x === 'photo' && !img ? t('share.addPhoto') : t(`share.${x}` as Key)} on={style === x} onPress={() => (x === 'photo' && !img ? pick() : setStyle(x))} style={{ flexGrow: 1, flexBasis: styles.length > 3 ? '46%' : 0, alignItems: 'center', paddingHorizontal: 4 }} />)}</Row>
         <View onLayout={e => setW(e.nativeEvent.layout.width)} style={{ alignItems: 'center' }}>
           {pw ? (
             // Checkerboard behind the transparent look, so you can see what is see-through.
-            <View style={{ width: pw, height: ph, borderRadius: 18, overflow: 'hidden', backgroundColor: style === 'clean' ? '#3a3a36' : colors.surface2 }}>
-              {style === 'clean' ? <Checker w={pw} h={ph} /> : null}
+            <View style={{ width: pw, height: ph, borderRadius: 18, overflow: 'hidden', backgroundColor: style === 'clean' || (style === 'mix' && !img) ? '#3a3a36' : colors.surface2 }}>
+              {style === 'clean' || (style === 'mix' && !img) ? <Checker w={pw} h={ph} /> : null}
               {web ? (preview ? <Image testID="run-share-preview" source={{ uri: preview }} style={{ width: pw, height: ph }} /> : null)
                 : <View ref={ref} collapsable={false}><Story d={d} style={style} w={pw} /></View>}
             </View>
           ) : null}
         </View>
-        {style === 'clean' ? <Small style={{ textAlign: 'center' }}>{t('share.cleanHint')}</Small> : null}
+        {style === 'clean' || (style === 'mix' && !img) ? <Small style={{ textAlign: 'center' }}>{t('share.cleanHint')}</Small> : null}
+        {style === 'mix' ? <LinkButton label={img ? t('run.photoChange') : t('share.addPhoto')} onPress={pick} style={{ alignSelf: 'center' }} /> : null}
         {style === 'photo' && img ? <LinkButton label={t('run.photoChange')} onPress={pick} style={{ alignSelf: 'center' }} /> : null}
         <Button label={busy ? '…' : t('share.cta')} onPress={share} disabled={busy} />
       </Stack>
@@ -133,7 +136,7 @@ function Story({ d, style, w }: { d: RunShareData; style: RunStyle; w: number })
   const centred = style !== 'map';
   const box = centred ? ROUTE_BOX_CENTRED : { x: 120, y: 260, w: 840, h: 820 };
   let pts = '';
-  if (d.route.length > 1 && centred) {
+  if (d.route.length > 1 && centred && style !== 'mix') {
     const xs = d.route.map(p => px(p[1])), ys = d.route.map(p => py(p[0]));
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const f = Math.min(box.w / Math.max(x1 - x0, 1e-7), box.h / Math.max(y1 - y0, 1e-7));
@@ -148,8 +151,9 @@ function Story({ d, style, w }: { d: RunShareData; style: RunStyle; w: number })
   const Logo = ({ size }: { size: number }) => <Wordmark height={size * 0.9 * k} />;
   return (
     <View style={{ width: w, height: h }}>
+      {style === 'mix' ? <View style={{ position: 'absolute', width: w, height: h, opacity: 0.5 }}><RouteMap points={d.route} height={h} round={0} /></View> : null}
       {style === 'map' ? <View style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 1150 * k }}><RouteMap points={d.route} height={1150 * k} round={0} /></View> : null}
-      {style === 'photo' && d.img ? <Image source={{ uri: d.img }} resizeMode="cover" style={{ position: 'absolute', width: w, height: h }} /> : null}
+      {(style === 'photo' || style === 'mix') && d.img ? <Image source={{ uri: d.img }} resizeMode="cover" style={{ position: 'absolute', width: w, height: h }} /> : null}
       {style === 'photo' ? <View style={{ position: 'absolute', width: w, height: h, backgroundColor: 'rgba(0,0,0,0.38)' }} /> : null}
       {style === 'map' ? <View style={{ position: 'absolute', left: 0, right: 0, top: 1060 * k, bottom: 0, backgroundColor: 'rgba(11,11,10,0.85)' }} /> : null}
       {pts ? <Svg width={w} height={h} style={{ position: 'absolute' }}><Polyline points={pts} fill="none" stroke={colors.accent} strokeWidth={12 * k} strokeLinejoin="round" strokeLinecap="round" /></Svg> : null}

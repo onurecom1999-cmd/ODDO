@@ -712,6 +712,7 @@ export const en: Record<Key, string> = {
   'share.title': 'Share',
   'share.saved': 'Saved! 🎉',
   'share.savedSub': 'Your activity is in your profile. Share it in your story now.',
+  'share.mix': 'Photo + map',
   'share.map': 'Map',
   'share.clean': 'Transparent',
   'share.photo': 'Photo',
